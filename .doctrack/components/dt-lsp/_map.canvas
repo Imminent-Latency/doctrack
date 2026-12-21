@@ -71,7 +71,7 @@
       "color": "#3b82f6",
       "height": 210,
       "id": "882279bf3e89fd63",
-      "text": "**[[components/dt-lsp/hover-and-definition|Hover and Definition]]**\nHover and go-to-definition in doctrack-lsp: from code, the notes that name a symbol; from a code ref in a note, its status and its place…\nExternal: Interface: LSP Protocol Surface, dt-index",
+      "text": "**[[components/dt-lsp/hover-and-definition|Hover and Definition]]**\nHover and go-to-definition in doctrack-lsp: from a symbol's declaration name in code, compact links to the notes that name it; from a code ref in…\nExternal: Interface: LSP Protocol Surface, dt-index",
       "type": "text",
       "width": 360,
       "x": 690,

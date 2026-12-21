@@ -6,7 +6,7 @@ tags:
   - doctrack/status/active
   - doctrack/audience/human
 generated: true
-generated_hash: "sha256:72976e59e314e827d505bc6d6a66a3474129b14594d674894901b36eb50af750"
+generated_hash: "sha256:9a0907418c8c17f357fd7f594260d2909de6192a18da6a6c89b7519b98f5a201"
 ---
 
 # dt-lsp components
@@ -18,7 +18,7 @@ generated_hash: "sha256:72976e59e314e827d505bc6d6a66a3474129b14594d674894901b36e
 | Note | What it does | Status |
 | --- | --- | --- |
 | [Editor Navigation](./editor-navigation.md) | Phase 2 editor features in doctrack-lsp: code lens note counts, find references into notes, clickable code refs in notes, workspace search for notes, and commands… | active |
-| [Hover and Definition](./hover-and-definition.md) | Hover and go-to-definition in doctrack-lsp: from code, the notes that name a symbol; from a code ref in a note, its status and its place… | active |
+| [Hover and Definition](./hover-and-definition.md) | Hover and go-to-definition in doctrack-lsp: from a symbol's declaration name in code, compact links to the notes that name it; from a code ref in… | active |
 | [LSP Server](./lsp-server.md) | Hosts the tower-lsp DoctrackServer, manages atomic index swapping via ArcSwap<Index>, handles workspace initialization and document lifecycle events, spawns the background file watcher, and provides the… | active |
 | [LSP Tests](./lsp-tests.md) | Tests for doctrack-lsp: handler tests on a small fixture project with known answers, and a protocol test that drives the real binary over stdio like… | active |
 | [Vault Diagnostics](./vault-diagnostics.md) | Turns doctrack validate issues for one vault note into LSP diagnostics, each placed on the span that holds the problem, so the editor shows the… | active |
