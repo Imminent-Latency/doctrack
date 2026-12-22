@@ -3,7 +3,7 @@ type: reference
 original_path: README.md
 files:
   - ./README.md
-last_updated: "2026-12-21"
+last_updated: "2026-12-22"
 status: active
 tags:
   - doctrack/type/reference

@@ -64,6 +64,9 @@ if is_truthy "${DOCTRACK_EXCLUDE:-}"; then EXCLUDE=1; fi
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --)
+      shift
+      ;;
     -g|--global)
       GLOBAL=1
       shift

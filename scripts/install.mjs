@@ -64,6 +64,8 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     switch (arg) {
+      case '--':
+        break;
       case '-g':
       case '--global':
         opts.global = true;

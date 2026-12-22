@@ -17,35 +17,57 @@ curl -fsSL https://raw.githubusercontent.com/Imminent-Latency/doctrack/main/inst
 irm https://raw.githubusercontent.com/Imminent-Latency/doctrack/main/install.ps1 | iex
 ```
 
-Pass `-g` or `--global`, or `-Global` in PowerShell, to install the skill to `~/.agents/skills/doctrack/`. Pass `--gitignore` or `--exclude`, or `-Gitignore` or `-Exclude` in PowerShell, to add the project skill to `.gitignore` or `.git/info/exclude`. Pass `--no-lsp`, or `-NoLsp` in PowerShell, to skip `doctrack-lsp`:
+| `npx` and `install.sh` | `install.ps1` | Effect |
+| --- | --- | --- |
+| `-g`, `--global` | `-Global` | Install the skill to `~/.agents/skills/doctrack/` and link `~/.claude/skills/doctrack`. |
+| `--gitignore` | `-Gitignore` | Add a `# doctrack:start` block for the project skill and `.claude/settings.local.json` to `.gitignore`. |
+| `--exclude` | `-Exclude` | Write the same block to `.git/info/exclude` so `git status` stays empty with zero repository diff. |
+| `--no-lsp` | `-NoLsp` | Skip installing `doctrack-lsp`. |
+| `--binaries-only` | `-BinariesOnly` | Install the binaries without writing skill files. |
+
+Pass options to `npx`, or after `sh -s --` for `install.sh`:
 
 ```bash
-npx github:Imminent-Latency/doctrack -- -g --no-lsp
-npx github:Imminent-Latency/doctrack -- --exclude
-curl -fsSL https://raw.githubusercontent.com/Imminent-Latency/doctrack/main/install.sh | sh -s -- -g
+npx github:Imminent-Latency/doctrack --exclude
+curl -fsSL https://raw.githubusercontent.com/Imminent-Latency/doctrack/main/install.sh | sh -s -- --gitignore
+curl -fsSL https://raw.githubusercontent.com/Imminent-Latency/doctrack/main/install.sh | sh -s -- -g --no-lsp
 ```
 
 Other install paths:
 
-- **Skill only.** Run `doctrack install-skill` or `doctrack install-skill --global` offline from an existing binary. With `skills.sh`, run `npx skills add Imminent-Latency/doctrack` or add `-g`, then link `.claude/skills/doctrack` to `.agents/skills/doctrack` for Claude Code.
+- **Skill only.** Run `doctrack install-skill` offline from an existing binary, adding `--global`, `--gitignore`, or `--exclude` as needed. With `skills.sh`, run `npx skills add Imminent-Latency/doctrack` or add `-g`, then link `.claude/skills/doctrack` to `.agents/skills/doctrack` for Claude Code.
 - **Cargo.** Run `cargo binstall doctrack dt-lsp` for prebuilt binaries, or `cargo install --git https://github.com/Imminent-Latency/doctrack doctrack dt-lsp` to compile from source.
 - **Upgrades.** Run `doctrack update` to download newer binaries from GitHub Releases. If no prebuilt archive matches, `doctrack update` compiles from source with `cargo install`.
 
 ## Quick start
 
-Ask your coding agent to initialize the project:
+### Shared in Git
 
-```text
-> doctrack init
+This is the default mode. Install doctrack above, then ask your coding agent to run `doctrack init`. The agent creates `.doctrack/`, maps the codebase into notes, writes `AGENTS.md` and an `@AGENTS.md` shim in `CLAUDE.md`, and installs Git hooks.
+
+### Local without Git tracking
+
+This mode keeps `.doctrack/` in the repository while leaving `AGENTS.md` and `CLAUDE.md` untouched, writing Claude hooks to `.claude/settings.local.json`, and excluding `.doctrack/`, project skills, and untracked agent hook files from Git:
+
+```bash
+# Zero repository diff using .git/info/exclude
+npx github:Imminent-Latency/doctrack --exclude
+doctrack init --exclude
+doctrack setup-hooks auto
+
+# Repo-wide optional using .gitignore (commit only .gitignore)
+npx github:Imminent-Latency/doctrack --gitignore
+doctrack init --gitignore
+doctrack setup-hooks auto
 ```
 
-During initialization, the agent:
+After running those commands, ask your coding agent to run `doctrack init` to populate `.doctrack/`.
 
-1. Asks whether to create a `shared` vault in `.doctrack/` for git, a `local` vault in `.doctrack/` ignored in `.gitignore` or `.git/info/exclude` alongside project skills and `.claude/settings.local.json`, or a `personal` vault outside the repository under `~/.local/share/doctrack/vaults/` on Linux, `~/Library/Application Support/doctrack/vaults/` on macOS, or `%APPDATA%\doctrack\vaults\` on Windows.
-2. Maps modules, build files, and public interfaces into feature, component, concept, decision, and interface notes.
-3. Generates the Obsidian browsing files, and in `shared` mode writes project instructions to `AGENTS.md` with an `@AGENTS.md` shim in `CLAUDE.md`. `local` and `personal` vaults leave `AGENTS.md` and `CLAUDE.md` untouched and write Claude hooks to `.claude/settings.local.json`.
+### Personal outside the repository
 
-Switch storage modes later with `doctrack mode shared`, `doctrack mode local`, or `doctrack mode personal`. Personal vaults do not switch with git branches. Open `.doctrack/` or the directory printed by `doctrack vault path` in Obsidian to browse the graph, the Bases views in `_views.base`, and the architecture map in `_map.canvas`.
+Run `doctrack init --mode personal`, then ask your coding agent to run `doctrack init`. Personal vaults live under `~/.local/share/doctrack/vaults/` on Linux, `~/Library/Application Support/doctrack/vaults/` on macOS, or `%APPDATA%\doctrack\vaults\` on Windows, and do not switch with git branches.
+
+Switch storage modes later with `doctrack mode shared`, `doctrack mode local --gitignore`, `doctrack mode local --exclude`, or `doctrack mode personal`. Open `.doctrack/` or the directory printed by `doctrack vault path` in Obsidian to browse the graph, the Bases views in `_views.base`, and the architecture map in `_map.canvas`.
 
 ## Vault layout and linking
 
