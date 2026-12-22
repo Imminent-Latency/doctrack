@@ -17,6 +17,7 @@ irm https://raw.githubusercontent.com/Imminent-Latency/doctrack/main/install.ps1
 
 Flags:
 - `-g` / `--global` (PowerShell: `-Global`): install the skill globally into `~/.agents/skills/doctrack/` (and link `~/.claude/skills/doctrack` to it)
+- `--gitignore` / `--exclude` (PowerShell: `-Gitignore` / `-Exclude`): add a managed `# doctrack:start` block for the project-installed skill to `./.gitignore` or `.git/info/exclude`
 - `--no-lsp` (PowerShell: `-NoLsp`): skip installing `doctrack-lsp`
 - `--binaries-only` (PowerShell: `-BinariesOnly`): install binaries only
 
@@ -25,8 +26,10 @@ Flags:
 If `doctrack` is already installed, run:
 
 ```bash
-doctrack install-skill           # project-local .agents/skills/doctrack/ + .claude/skills/doctrack link
-doctrack install-skill --global  # global ~/.agents/skills/doctrack/ + ~/.claude/skills/doctrack link
+doctrack install-skill              # project-local .agents/skills/doctrack/ + .claude/skills/doctrack link
+doctrack install-skill --gitignore  # project-local, ignored in ./.gitignore
+doctrack install-skill --exclude    # project-local, ignored in .git/info/exclude
+doctrack install-skill --global     # global ~/.agents/skills/doctrack/ + ~/.claude/skills/doctrack link
 ```
 
 ### Skill layout
@@ -57,21 +60,23 @@ cargo binstall doctrack dt-lsp  # prebuilt via GitHub Releases (if cargo-binstal
 cargo install --git https://github.com/Imminent-Latency/doctrack doctrack dt-lsp  # build from source
 ```
 
-## `AGENTS.md` + `CLAUDE.md` Pattern
+## `AGENTS.md` + `CLAUDE.md` Pattern (`shared` mode)
 
-Maintain `AGENTS.md` as the single source of truth (wrapped in `<!-- doctrack:start -->` / `<!-- doctrack:end -->` markers). For Claude Code compatibility across macOS, Linux, and Windows without duplicating rules or relying on Git symlinks, keep a 1-line `CLAUDE.md`:
+In `shared` mode, maintain `AGENTS.md` as the single source of truth (wrapped in `<!-- doctrack:start -->` / `<!-- doctrack:end -->` markers). For Claude Code compatibility across macOS, Linux, and Windows without duplicating rules or relying on Git symlinks, keep a 1-line `CLAUDE.md`:
 
 ```markdown
 @AGENTS.md
 ```
 
+In `local` and `personal` modes, leave `AGENTS.md` and `CLAUDE.md` untouched so tracked repository files stay clean.
+
 ## Lifecycle Hooks (`doctrack setup-hooks`)
 
-Run `doctrack setup-hooks auto` (detects existing harness dirs, falling back to `git`) or pick a target explicitly:
+Run `doctrack setup-hooks auto` (detects existing harness dirs, falling back to `git` in `shared` mode) or pick a target explicitly:
 
 | Target | Config Written | Behavior |
 |--------|----------------|----------|
-| `claude` | `.claude/settings.json` | `SessionStart` (`doctrack coverage`) + `PostToolUse` on `Write\|Edit\|MultiEdit` (`doctrack validate`) |
+| `claude` | `.claude/settings.json` (`shared`) or `.claude/settings.local.json` (`local`/`personal`) | `SessionStart` (`doctrack coverage`) + `PostToolUse` on `Write\|Edit\|MultiEdit` (`doctrack validate`) |
 | `gemini` | `.gemini/settings.json` | `SessionStart` + `AfterTool` on `write_file\|replace` |
 | `cursor` | `.cursor/hooks.json` | `afterFileEdit` validating `.doctrack/*.md` edits |
 | `codex` | `.codex/hooks.json` | `SessionStart` + `PostToolUse` on `apply_patch\|write_file` |

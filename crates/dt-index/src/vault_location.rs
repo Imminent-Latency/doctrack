@@ -1,10 +1,12 @@
 //! Where a project's vault lives.
 //!
-//! In shared mode the vault is `.doctrack/` at the repo root and is
-//! committed. In personal mode it lives in doctrack's data folder, outside
-//! the repo, and a per-user file (`vaults.json` in the data folder) maps the
-//! repo to it. `DOCTRACK_VAULT` overrides both. The CLI and the language
-//! server find the vault through [`locate`], so every tool agrees.
+//! In shared mode the vault is `.doctrack/` at the repo root and is committed.
+//! In local mode the vault is `.doctrack/` at the repo root and is ignored by
+//! `.gitignore` or git `info/exclude`. In personal mode it lives in doctrack's
+//! data folder, outside the repo, and a per-user file (`vaults.json` in the
+//! data folder) maps the repo to it. `DOCTRACK_VAULT` overrides all three. The
+//! CLI and the language server find the vault through [`locate`], so every tool
+//! agrees.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -26,6 +28,7 @@ const CONFIG_SCHEMA: u32 = 1;
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
     Shared,
+    Local,
     Personal,
 }
 
@@ -33,6 +36,7 @@ impl Mode {
     pub fn parse(raw: &str) -> Option<Self> {
         match raw {
             "shared" => Some(Mode::Shared),
+            "local" => Some(Mode::Local),
             "personal" => Some(Mode::Personal),
             _ => None,
         }
@@ -41,8 +45,15 @@ impl Mode {
     pub fn as_str(self) -> &'static str {
         match self {
             Mode::Shared => "shared",
+            Mode::Local => "local",
             Mode::Personal => "personal",
         }
+    }
+
+    /// True when the vault is intentionally excluded from repository commits
+    /// (`local` or `personal`).
+    pub fn is_uncommitted(self) -> bool {
+        matches!(self, Mode::Local | Mode::Personal)
     }
 }
 
@@ -79,7 +90,11 @@ pub fn locate(root: &Path) -> VaultLocation {
             (shared.clone(), Source::Repo)
         };
     let mode = if same_path(&path, &shared) {
-        Mode::Shared
+        if crate::gitignore::GitIgnore::load(root).is_dir_ignored(SHARED_DIR) {
+            Mode::Local
+        } else {
+            Mode::Shared
+        }
     } else {
         Mode::Personal
     };
@@ -215,10 +230,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mode_round_trips() {
-        for m in [Mode::Shared, Mode::Personal] {
+    fn mode_round_trips_and_detects_local_ignore() {
+        for m in [Mode::Shared, Mode::Local, Mode::Personal] {
             assert_eq!(Mode::parse(m.as_str()), Some(m));
         }
+        assert!(!Mode::Shared.is_uncommitted());
+        assert!(Mode::Local.is_uncommitted());
+        assert!(Mode::Personal.is_uncommitted());
         assert_eq!(Mode::parse("team"), None);
+
+        let dir = std::env::temp_dir().join(format!(
+            "doctrack-vault-loc-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(dir.join(".doctrack")).unwrap();
+        assert_eq!(locate(&dir).mode, Mode::Shared);
+
+        std::fs::write(dir.join(".gitignore"), "/.doctrack/\n").unwrap();
+        assert_eq!(locate(&dir).mode, Mode::Local);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

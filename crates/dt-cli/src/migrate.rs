@@ -89,18 +89,23 @@ pub fn migrate(root: &Path, opts: MigrateOptions) -> Result<MigrateReport> {
     let mut actions = Vec::new();
     let mut warnings = Vec::new();
     let mut cleanup_hints = Vec::new();
+    let uncommitted = dt_index::vault_location::locate(root).mode.is_uncommitted();
 
     let instruction_case = if opts.scope != MigrateScope::VaultOnly {
         // 1. Clean legacy `.mcp.json` entries (only doctrack and bitbonsai/mcpvault)
         migrate_mcp_json(root, opts.dry_run, &mut actions)?;
 
-        // 2. Upgrade legacy Claude Code hooks in `.claude/settings.json` if present
+        // 2. Upgrade legacy Claude Code hooks if present
         if has_legacy_claude_hooks(root) {
+            let settings_rel = if uncommitted {
+                ".claude/settings.local.json"
+            } else {
+                ".claude/settings.json"
+            };
             if opts.dry_run {
-                actions.push(
-                    "Would upgrade legacy `doctrack-mcp` / `mcp__obsidian__` hooks in `.claude/settings.json` to `doctrack` CLI hooks."
-                        .to_string(),
-                );
+                actions.push(format!(
+                    "Would upgrade legacy `doctrack-mcp` / `mcp__obsidian__` hooks in `{settings_rel}` to `doctrack` CLI hooks."
+                ));
             } else {
                 let installed = install_claude_hooks(root)?;
                 actions.push(format!(
@@ -111,12 +116,17 @@ pub fn migrate(root: &Path, opts: MigrateOptions) -> Result<MigrateReport> {
         }
 
         // 3. Migrate `CLAUDE.md` / `AGENTS.md` using the 6-case state machine
-        Some(migrate_instruction_files(
-            root,
-            opts,
-            &mut actions,
-            &mut warnings,
-        )?)
+        //    (skipped in `local` and `personal` modes so tracked instruction files stay untouched).
+        if uncommitted {
+            None
+        } else {
+            Some(migrate_instruction_files(
+                root,
+                opts,
+                &mut actions,
+                &mut warnings,
+            )?)
+        }
     } else {
         None
     };
@@ -848,7 +858,14 @@ fn rewrite_note_frontmatter(content: &str) -> (String, bool, bool) {
             changed_tag = true;
         } else if let Some(rest) = trimmed.strip_prefix("doctrack_version:") {
             let ver = rest.trim().trim_matches('"').trim_matches('\'');
-            if ver != TARGET_VERSION {
+            let outdated = match (
+                crate::update_check::parse_semver(ver),
+                crate::update_check::parse_semver(TARGET_VERSION),
+            ) {
+                (Some(cur), Some(target)) => cur < target,
+                _ => ver != TARGET_VERSION,
+            };
+            if outdated {
                 let indent: String = line.chars().take_while(|c| c.is_whitespace()).collect();
                 new_lines.push(format!("{indent}doctrack_version: \"{TARGET_VERSION}\""));
                 changed_ver = true;
@@ -874,7 +891,9 @@ fn rewrite_note_frontmatter(content: &str) -> (String, bool, bool) {
 /// Fast read-only scan returning human-readable migration notices for `doctrack coverage`.
 /// Returns an empty list when the repository is already aligned with v4.
 pub fn check_migration_notices(root: &Path) -> Vec<String> {
-    let vault_root = dt_index::vault_location::vault_root(root);
+    let loc = dt_index::vault_location::locate(root);
+    let vault_root = loc.path;
+    let uncommitted = loc.mode.is_uncommitted();
     let mcp_legacy = has_legacy_mcp_servers(root);
     let hooks_legacy = has_legacy_claude_hooks(root);
 
@@ -887,14 +906,21 @@ pub fn check_migration_notices(root: &Path) -> Vec<String> {
         notices.push("legacy doctrack/mcpvault entries in `.mcp.json`".to_string());
     }
     if hooks_legacy {
-        notices.push("legacy `doctrack-mcp` hooks in `.claude/settings.json`".to_string());
+        let settings_rel = if uncommitted {
+            ".claude/settings.local.json"
+        } else {
+            ".claude/settings.json"
+        };
+        notices.push(format!("legacy `doctrack-mcp` hooks in `{settings_rel}`"));
     }
 
     if vault_root.exists() {
-        let agents_ok = std::fs::read_to_string(root.join("AGENTS.md"))
-            .is_ok_and(|c| c.contains(MARKER_START) && c.contains(MARKER_END));
-        if !agents_ok {
-            notices.push("missing managed Doctrack section in `AGENTS.md`".to_string());
+        if !uncommitted {
+            let agents_ok = std::fs::read_to_string(root.join("AGENTS.md"))
+                .is_ok_and(|c| c.contains(MARKER_START) && c.contains(MARKER_END));
+            if !agents_ok {
+                notices.push("missing managed Doctrack section in `AGENTS.md`".to_string());
+            }
         }
 
         let gi_path = vault_root.join(".gitignore");
@@ -940,7 +966,7 @@ pub fn check_migration_notices(root: &Path) -> Vec<String> {
         }
         if stale_versions > 0 {
             notices.push(format!(
-                "{stale_versions} note(s) with `doctrack_version` != `{TARGET_VERSION}`"
+                "{stale_versions} note(s) with `doctrack_version` < `{TARGET_VERSION}`"
             ));
         }
         if let Ok(up) = crate::properties::upgrade_vault(&vault_root, true) {
@@ -1160,4 +1186,25 @@ fn rel_display(root: &Path, path: &Path) -> String {
         .unwrap_or(path)
         .to_string_lossy()
         .replace('\\', "/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn doctrack_version_check_uses_semver_minimum() {
+        for old in ["3.0.0", "4.0.0", "4.0.9"] {
+            let note = format!("---\ntype: index\ndoctrack_version: \"{old}\"\n---\n# P\n");
+            let (out, _, bumped) = rewrite_note_frontmatter(&note);
+            assert!(bumped, "{old} should bump to {TARGET_VERSION}");
+            assert!(out.contains(&format!("doctrack_version: \"{TARGET_VERSION}\"")));
+        }
+        for current in ["4.1.0", "4.2.0", "4.3.0"] {
+            let note = format!("---\ntype: index\ndoctrack_version: \"{current}\"\n---\n# P\n");
+            let (out, _, bumped) = rewrite_note_frontmatter(&note);
+            assert!(!bumped, "{current} must not be downgraded");
+            assert_eq!(out, note);
+        }
+    }
 }

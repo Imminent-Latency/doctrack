@@ -220,6 +220,16 @@ pub fn obsidian(root: &Path, opts: ObsidianOptions) -> Result<ObsidianReport> {
 
     out.put(SNIPPET_FILE, &snippet_css(), true)?;
 
+    let views_path = vault.join(crate::properties::VIEWS_FILE);
+    let views_exists = views_path.exists();
+    if !views_exists {
+        out.put(
+            crate::properties::VIEWS_FILE,
+            crate::properties::VIEWS_BASE,
+            true,
+        )?;
+    }
+
     let top_overviews: Vec<String> = TYPE_FOLDERS
         .iter()
         .map(|(f, _)| format!("{f}/{OVERVIEW_FILE}"))
@@ -227,7 +237,7 @@ pub fn obsidian(root: &Path, opts: ObsidianOptions) -> Result<ObsidianReport> {
         .collect();
     let bookmarks_rel = ".obsidian/bookmarks.json";
     let existing = read_json(&vault.join(bookmarks_rel));
-    let bookmarks = merge_bookmarks(existing, &bookmark_items(&vault, &top_overviews));
+    let bookmarks = merge_bookmarks(existing, &bookmark_items(&vault, &top_overviews, true));
     out.put(bookmarks_rel, &pretty(&bookmarks), true)?;
 
     let graph_rel = ".obsidian/graph.json";
@@ -1744,7 +1754,7 @@ fn snippet_css() -> String {
     css
 }
 
-fn bookmark_items(vault: &Path, top_overviews: &[String]) -> Vec<Value> {
+fn bookmark_items(vault: &Path, top_overviews: &[String], has_views: bool) -> Vec<Value> {
     let mut items = Vec::new();
     let mut add = |path: &str, title: &str| {
         items.push(json!({
@@ -1755,8 +1765,8 @@ fn bookmark_items(vault: &Path, top_overviews: &[String]) -> Vec<Value> {
         add("_project.md", "Project index");
     }
     add(MAP_FILE, "Project map");
-    if vault.join("_views.base").exists() {
-        add("_views.base", "Views");
+    if has_views {
+        add(crate::properties::VIEWS_FILE, "Views");
     }
     if vault.join("references/file-registry.md").exists() {
         add("references/file-registry.md", "File registry");
@@ -1937,6 +1947,7 @@ mod tests {
         let v = root.join(".doctrack");
         for p in [
             MAP_FILE,
+            crate::properties::VIEWS_FILE,
             "components/auth/_map.canvas",
             "features/_overview.md",
             "components/_overview.md",
@@ -1963,6 +1974,29 @@ mod tests {
         .unwrap();
         assert!(!again.stale, "second run changed {:?}", again.written);
         assert!(again.written.is_empty());
+
+        // User edits to `_views.base` are never overwritten or flagged stale.
+        let custom_views = "# custom views\n";
+        std::fs::write(v.join(crate::properties::VIEWS_FILE), custom_views).unwrap();
+        let after_edit = obsidian(
+            &root,
+            ObsidianOptions {
+                check: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(!after_edit.stale);
+        assert!(
+            !after_edit
+                .written
+                .iter()
+                .any(|w| w == crate::properties::VIEWS_FILE)
+        );
+        assert_eq!(
+            std::fs::read_to_string(v.join(crate::properties::VIEWS_FILE)).unwrap(),
+            custom_views
+        );
     }
 
     fn assert_canvas_geometry_clean(canvas: &Value) {

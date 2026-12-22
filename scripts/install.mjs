@@ -23,6 +23,8 @@ OPTIONS:
     --no-lsp            Skip installing doctrack-lsp
     --binaries-only     Install binaries only (skip installing the Agent Skill)
     --skill-only        Copy the bundled Agent Skill without downloading binaries
+    --gitignore         Add the installed skill to ./.gitignore (project-local only)
+    --exclude           Add the installed skill to .git/info/exclude (project-local only)
     --bin-dir <DIR>     Install directory for binaries (default: ~/.local/bin)
     --version <TAG>     Install a specific release tag (default: latest release)
     --force             Replace an existing symlinked skill directory
@@ -34,6 +36,8 @@ ENVIRONMENT:
     DOCTRACK_GLOBAL             Set to 1/true for global skill install
     DOCTRACK_NO_LSP             Set to 1/true to skip doctrack-lsp
     DOCTRACK_BINARIES_ONLY      Set to 1/true to skip skill installation
+    DOCTRACK_GITIGNORE          Set to 1/true to add project skill to .gitignore
+    DOCTRACK_EXCLUDE            Set to 1/true to add project skill to .git/info/exclude
     DOCTRACK_RELEASE_BASE_URL   Override GitHub Releases base URL`);
 }
 
@@ -48,6 +52,8 @@ function parseArgs(argv) {
     global: isTruthyEnv('DOCTRACK_GLOBAL'),
     noLsp: isTruthyEnv('DOCTRACK_NO_LSP'),
     binariesOnly: isTruthyEnv('DOCTRACK_BINARIES_ONLY'),
+    gitignore: isTruthyEnv('DOCTRACK_GITIGNORE'),
+    exclude: isTruthyEnv('DOCTRACK_EXCLUDE'),
     skillOnly: false,
     binDir: process.env.DOCTRACK_INSTALL_DIR || '',
     version: process.env.DOCTRACK_VERSION || '',
@@ -70,6 +76,12 @@ function parseArgs(argv) {
         break;
       case '--skill-only':
         opts.skillOnly = true;
+        break;
+      case '--gitignore':
+        opts.gitignore = true;
+        break;
+      case '--exclude':
+        opts.exclude = true;
         break;
       case '--force':
         opts.force = true;
@@ -240,7 +252,79 @@ function cargoInstallFallback(noLsp) {
   return cargoBin;
 }
 
+function upsertSkillIgnoreBlock(rootDir, useExclude) {
+  let targetPath;
+  if (useExclude) {
+    const res = spawnSync('git', ['rev-parse', '--git-path', 'info/exclude'], {
+      cwd: rootDir,
+      encoding: 'utf8',
+    });
+    if (res.status !== 0 || !res.stdout.trim()) {
+      fail('`--exclude` requires a git repository');
+    }
+    const raw = res.stdout.trim();
+    targetPath = path.isAbsolute(raw) ? raw : path.join(rootDir, raw);
+  } else {
+    targetPath = path.join(rootDir, '.gitignore');
+  }
+
+  const startMarker = '# doctrack:start';
+  const endMarker = '# doctrack:end';
+  const entries = [
+    '/.agents/skills/doctrack/',
+    '/.claude/skills/doctrack',
+    '/.claude/settings.local.json',
+  ];
+  const norm = (s) => s.trim().replace(/^\/+|\/+$/g, '');
+  const existing = fs.existsSync(targetPath) ? fs.readFileSync(targetPath, 'utf8') : '';
+  const lines = existing.length ? existing.replace(/\r?\n$/, '').split(/\r?\n/) : [];
+  const sIdx = lines.findIndex((l) => l.trim() === startMarker);
+  const eIdx = lines.findIndex((l) => l.trim() === endMarker);
+
+  let outLines;
+  if (sIdx !== -1 && eIdx !== -1 && sIdx < eIdx) {
+    const block = lines
+      .slice(sIdx + 1, eIdx)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    for (const e of entries) {
+      if (!block.some((cur) => norm(cur) === norm(e))) {
+        block.push(e);
+      }
+    }
+    outLines = [...lines.slice(0, sIdx + 1), ...block, ...lines.slice(eIdx)];
+  } else {
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    if (lines.length) lines.push('');
+    outLines = [...lines, startMarker, ...entries, endMarker];
+  }
+  const next = `${outLines.join('\n')}\n`;
+  if (next !== existing) {
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, next, 'utf8');
+    console.log(
+      `Updated ${useExclude ? '.git/info/exclude' : '.gitignore'} with doctrack skill ignore entries`,
+    );
+  }
+}
+
 function copySkillFromRepo(opts) {
+  if ((opts.gitignore || opts.exclude) && opts.global) {
+    fail('`--gitignore` and `--exclude` apply only to project-local installs (omit `--global`)');
+  }
+  if (opts.gitignore && opts.exclude) {
+    fail('`--gitignore` and `--exclude` cannot be combined');
+  }
+  if (opts.exclude) {
+    // Validate git repo before writing files.
+    const chk = spawnSync('git', ['rev-parse', '--git-path', 'info/exclude'], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+    });
+    if (chk.status !== 0 || !chk.stdout.trim()) {
+      fail('`--exclude` requires a git repository');
+    }
+  }
   const here = path.dirname(fileURLToPath(import.meta.url));
   const bundledSkill = path.resolve(here, '..', 'skills', 'doctrack');
   if (!fs.existsSync(path.join(bundledSkill, 'SKILL.md'))) {
@@ -269,6 +353,9 @@ function copySkillFromRepo(opts) {
   fs.mkdirSync(targetDir, { recursive: true });
   fs.cpSync(bundledSkill, targetDir, { recursive: true, force: true });
   console.log(`Installed doctrack Agent Skill into ${targetDir}`);
+  if (!opts.global && (opts.gitignore || opts.exclude)) {
+    upsertSkillIgnoreBlock(process.cwd(), opts.exclude);
+  }
 }
 
 function reportPathGuidance(binDir, isWin) {
@@ -311,6 +398,12 @@ async function main() {
   if (opts.help) {
     printHelp();
     return;
+  }
+  if (opts.gitignore && opts.exclude) {
+    fail('`--gitignore` and `--exclude` cannot be combined');
+  }
+  if ((opts.gitignore || opts.exclude) && opts.global) {
+    fail('`--gitignore` and `--exclude` apply only to project-local installs (omit `--global`)');
   }
 
   if (opts.skillOnly) {
@@ -412,9 +505,11 @@ async function main() {
 
   if (!opts.binariesOnly) {
     const cliExe = path.join(installedBinDir, isWin ? 'doctrack.exe' : 'doctrack');
-    const skillArgs = ['install-skill'];
+    const skillArgs = ['--root', process.cwd(), 'install-skill'];
     if (opts.global) skillArgs.push('--global');
     if (opts.force) skillArgs.push('--force');
+    if (opts.gitignore) skillArgs.push('--gitignore');
+    if (opts.exclude) skillArgs.push('--exclude');
     const res = spawnSync(cliExe, skillArgs, { stdio: 'inherit' });
     if (res.status !== 0) {
       fail(`\`${cliExe} install-skill\` failed with exit code ${res.status}`);
@@ -423,7 +518,9 @@ async function main() {
 
   if (fs.existsSync(path.join(process.cwd(), '.doctrack'))) {
     const cliExe = path.join(installedBinDir, isWin ? 'doctrack.exe' : 'doctrack');
-    const chk = spawnSync(cliExe, ['migrate', '--check'], { stdio: 'ignore' });
+    const chk = spawnSync(cliExe, ['--root', process.cwd(), 'migrate', '--check'], {
+      stdio: 'ignore',
+    });
     if (chk.status === 1) {
       console.log(
         '\nNote: Legacy v2/v3 doctrack layout detected in this project. Preview with: doctrack migrate --dry-run',

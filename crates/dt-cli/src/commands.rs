@@ -7,6 +7,7 @@ use serde::Serialize;
 use dt_index::Index;
 use dt_index::index::WikilinkResolution;
 use dt_index::validate::{IssueSeverity, NoteValidation, validate_note, validate_vault};
+use dt_index::vault::FileRefSource;
 
 /// Summary returned by `doctrack coverage`.
 #[derive(Debug, Clone, Serialize)]
@@ -802,6 +803,24 @@ pub fn refresh(root: &Path) -> Result<RefreshReport> {
     let mut stale_notes = Vec::new();
     let mut undocumented_files = Vec::new();
 
+    // Files owned by at least one component note. Feature notes only check
+    // symbol exhaustiveness for files that no component note covers.
+    let mut component_covered_files: HashSet<PathBuf> = HashSet::new();
+    for entry in index.vault_notes.iter() {
+        let note = entry.value();
+        if note.note_type != "component" {
+            continue;
+        }
+        for file_ref in &note.file_refs {
+            if file_ref.source == FileRefSource::RegistryTable || file_ref.paired_only {
+                continue;
+            }
+            for abs_path in index.resolve_file_ref(file_ref) {
+                component_covered_files.insert(abs_path);
+            }
+        }
+    }
+
     for entry in index.vault_notes.iter() {
         let note = entry.value();
         let mut reasons = Vec::new();
@@ -828,6 +847,13 @@ pub fn refresh(root: &Path) -> Result<RefreshReport> {
                 continue;
             }
 
+            // File Registry rows map files to component notes; checking mtime
+            // or symbol exhaustiveness here would force `_project.md` and
+            // `references/file-registry.md` to mirror every symbol in the repo.
+            if file_ref.source == FileRefSource::RegistryTable {
+                continue;
+            }
+
             for abs_path in &resolved {
                 if let (Some(note_date), Ok(metadata)) = (note_updated, std::fs::metadata(abs_path))
                     && let Ok(modified) = metadata.modified()
@@ -849,7 +875,11 @@ pub fn refresh(root: &Path) -> Result<RefreshReport> {
                     }
                 }
 
-                if let Some(symbols) = index.code_symbols.get(abs_path) {
+                let check_symbols = !file_ref.paired_only
+                    && (note.note_type == "component"
+                        || (note.note_type == "feature"
+                            && !component_covered_files.contains(abs_path)));
+                if check_symbols && let Some(symbols) = index.code_symbols.get(abs_path) {
                     let mut missing_symbols = Vec::new();
                     for sym in symbols.value() {
                         if !dt_index::vault::mentions_identifier(&note.body, &sym.name) {
@@ -885,7 +915,13 @@ pub fn refresh(root: &Path) -> Result<RefreshReport> {
             }
         }
 
-        if note.frontmatter.last_updated.is_none() && !note.file_refs.is_empty() {
+        if !note.frontmatter.generated
+            && note.frontmatter.last_updated.is_none()
+            && note
+                .file_refs
+                .iter()
+                .any(|r| r.source != FileRefSource::RegistryTable)
+        {
             reasons.push("Missing `last_updated` frontmatter — can't track staleness".to_string());
             priority += 1;
         }

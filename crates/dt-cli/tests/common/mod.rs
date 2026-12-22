@@ -48,7 +48,11 @@ impl Repo {
         repo.ok(&["init", "-q", "-b", "main"]);
         repo.ok(&["config", "user.name", "Doctrack Test"]);
         repo.ok(&["config", "user.email", "test@doctrack.local"]);
-        for f in ["src/a.rs", "src/b.rs", "src/c.rs", "src/x.rs"] {
+        repo.write(
+            "src/a.rs",
+            "pub fn f() {}\npub fn login() {}\npub fn logout() {}\n",
+        );
+        for f in ["src/b.rs", "src/c.rs", "src/x.rs"] {
             repo.write(f, "pub fn f() {}\n");
         }
         repo.write(".doctrack/features/auth.md", BASE_NOTE);

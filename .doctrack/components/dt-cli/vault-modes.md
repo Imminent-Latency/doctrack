@@ -4,7 +4,7 @@ type: component
 files:
   - crates/dt-cli/src/mode.rs
   - crates/dt-cli/tests/vault_modes.rs
-last_updated: "2026-12-14"
+last_updated: "2026-12-22"
 status: active
 tags:
   - doctrack/type/component
@@ -15,45 +15,51 @@ used_by:
 depends_on:
   - "[[components/dt-index/vault-location|Vault Location]]"
   - "[[components/dt-cli/hooks-and-migrate|Hooks and Migrate]]"
+  - "[[components/dt-cli/ignore-blocks|Ignore Blocks]]"
 implements:
   - "[[interfaces/cli-surface|CLI Surface]]"
 aliases:
   - "Vault Modes"
-summary: "Runs `doctrack init --mode`, `doctrack mode` and `doctrack vault path`: creates a shared or personal vault and moves it between the two after checking every copied file."
+summary: "Creates vaults in `shared`, `local`, or `personal` mode and transitions among all three with SHA-256 verification and managed gitignore blocks."
 ---
 # Vault Modes
 
 > [!abstract] At a glance
-> `mode.rs` creates a vault in shared or personal mode and switches between them. A switch copies every file, compares SHA-256 hashes, then removes the old copy. It stages changes with git and never commits.
+> `mode.rs` creates a vault in `shared`, `local`, or `personal` mode and switches among all three. Directory moves copy every file, compare SHA-256 hashes, update managed ignore blocks via [[components/dt-cli/ignore-blocks|Ignore Blocks]], stage git changes, and never commit.
 
 ## Commands
 
 ```text
-doctrack init [--mode shared|personal]
-doctrack mode [shared|personal] [--keep-shared]
+doctrack init [--mode shared|local|personal] [--gitignore|--exclude]
+doctrack mode [shared|local|personal] [--gitignore|--exclude] [--keep-shared]
 doctrack vault path
 ```
 
-`init` without `--mode` asks on a terminal and picks shared otherwise. `mode` with no argument reports the current mode. `vault path` prints the folder and exits 1 when it doesn't exist.
+`init` without `--mode` defaults to `local` when `--gitignore` or `--exclude` is given, asks on a terminal, and picks `shared` otherwise. `mode` with no argument reports the current mode. `vault path` prints the folder and exits 1 when it does not exist.
 
 ## Init
 
-`init` leaves an existing vault alone. Shared mode creates `.doctrack/` with `VAULT_GITIGNORE` (the Obsidian per-person files and `.cache/`) and calls `hooks::install_shared_git_hooks` in a git repo. Personal mode creates the folder from `personal_vault_dir` and registers it. Both write `doctrack.toml` with the current rules version, see [[components/dt-cli/reconcile|Reconcile]].
+`init_with_options` leaves an existing vault alone. `Shared` creates `.doctrack/` with `VAULT_GITIGNORE`, clears stale `.doctrack/` ignore entries, and calls `hooks::install_shared_git_hooks` in a git repo. `Local` writes `LOCAL_MODE_IGNORE_ENTRIES` to `.gitignore` (default) or `.git/info/exclude` (`--exclude`) and creates `.doctrack/` without git commit hooks. `Personal` creates the folder from `personal_vault_dir`, registers it, and writes ignore entries only when `--gitignore` or `--exclude` is passed. All three write `doctrack.toml` with the current rules version (see [[components/dt-cli/reconcile|Reconcile]]) and write `_views.base` (`VIEWS_BASE`) if it does not exist yet.
+
+## Going local
+
+`shared_to_local` refuses when `other_authors` finds teammate commits on `.doctrack/` and recommends `doctrack mode personal --keep-shared`. Otherwise it runs `git rm -r --cached .doctrack` while keeping `.doctrack/` on disk, calls `hooks::remove_git_hooks`, and writes `LOCAL_MODE_IGNORE_ENTRIES` to `.gitignore` (staged) or `.git/info/exclude`. `personal_to_local` verifies the copy into `.doctrack/`, unregisters and deletes the personal folder, and applies the ignore target. `switch_local_ignore_target` moves an existing `local` vault's ignore block between `.gitignore` and `.git/info/exclude`.
 
 ## Going personal
 
-`to_personal` copies the vault with `copy_verified`, which skips `.cache/` and `.repo.json` and fails unless both hash maps match. It then registers the new folder. When `--keep-shared` is set, or `other_authors` finds a commit on `.doctrack/` by another email, the shared vault and hooks stay and a warning says the two copies will drift. Otherwise it runs `git rm -r --cached .doctrack`, deletes the folder, calls `hooks::remove_git_hooks` and adds `/.doctrack/` to `.git/info/exclude`.
+`shared_to_personal` and `local_to_personal` copy with `copy_verified` (skipping `.cache/` and `.repo.json`) and register the personal folder. When `--keep-shared` is set or `other_authors` is non-empty on a shared vault, `.doctrack/` and its hooks stay and a warning notes that the copies will drift. Otherwise `.doctrack/` is removed from git and disk, git hooks are removed, any `.gitignore` block is cleaned unless `--gitignore` was requested, and `/.doctrack/` (or `LOCAL_MODE_IGNORE_ENTRIES` with `--exclude`) is written to `.git/info/exclude`.
 
 ## Going shared
 
-`to_shared` refuses when `.doctrack/` already exists. It runs `validate` and turns errors into a warning, since the pre-commit hook blocks the commit until they're fixed. It copies with `copy_verified`, unregisters and deletes the personal folder, takes `.doctrack` lines out of `.gitignore` and `.git/info/exclude`, installs hooks and stages `.doctrack/`.
+`local_to_shared` and `personal_to_shared` validate the vault (warning on errors), ensure `.doctrack/.gitignore` exists, remove doctrack ignore blocks from `.gitignore` and `.git/info/exclude`, install shared git hooks, and stage `.doctrack/`.
 
 ## Refusals
 
 | Case | Result |
 |---|---|
 | `DOCTRACK_VAULT` is set | `mode` refuses to switch |
-| `.doctrack/` exists on `mode shared` | Refuses, since 4.2 can't merge two vaults |
+| `.doctrack/` exists on `personal -> shared` or `personal -> local` | Refuses rather than overwriting an existing vault |
+| Teammates committed to `.doctrack/` on `shared -> local` | Refuses and points to `doctrack mode personal --keep-shared` |
 | A copied file's hash differs | Fails before anything is removed |
 
 ## Tests
@@ -64,8 +70,8 @@ doctrack vault path
 
 | Symbol | Role |
 |---|---|
-| `init`, `InitReport`, `format_init` | `doctrack init` |
-| `set_mode`, `current`, `ModeReport`, `format_mode` | `doctrack mode` |
+| `init`, `init_with_options`, `InitReport`, `format_init` | `doctrack init` |
+| `set_mode`, `set_mode_with_options`, `current`, `ModeReport`, `format_mode` | `doctrack mode` |
 | `vault_path` in `crates/dt-cli/src/mode.rs`, `VaultPathReport`, `format_vault_path` | `doctrack vault path` |
 | `copy_verified`, `file_hashes` | Copy and hash check |
 | `other_authors` | Finds other people who committed to the shared vault |

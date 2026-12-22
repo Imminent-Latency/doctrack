@@ -61,7 +61,7 @@
       "color": "#8b5cf6",
       "height": 238,
       "id": "312b44d29a5d264a",
-      "text": "**[[features/dt-cli|dt-cli]]**\ndt-cli builds the standalone doctrack binary, which replaces the dt-mcp server with a daemon-free command line for code and doc queries, safe note moves, hook…\n13 components · [[components/dt-cli/_map.canvas|Component map]] · [[components/dt-cli/_overview|Overview]]\nUses: dt-index",
+      "text": "**[[features/dt-cli|dt-cli]]**\ndt-cli builds the standalone doctrack binary, which replaces the dt-mcp server with a daemon-free command line for code and doc queries, safe note moves, hook…\n14 components · [[components/dt-cli/_map.canvas|Component map]] · [[components/dt-cli/_overview|Overview]]\nUses: dt-index",
       "type": "text",
       "width": 380,
       "x": 550,

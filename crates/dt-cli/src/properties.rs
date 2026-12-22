@@ -881,6 +881,77 @@ fn trim_relationships(
 /// Text that marks a `references/` note as a link to a repo doc, not a copy.
 const LINK_NOTE_MARKER: &str = "This note links to it instead of copying it";
 
+/// True when a `references/` note already links to `original` via a Markdown
+/// link and does not duplicate `source_body`.
+fn is_pointer_note(body: &str, original: &str, source_body: &str) -> bool {
+    let target_norm = original.trim().trim_start_matches("./");
+    if !body_links_to(body, target_norm) {
+        return false;
+    }
+    let norm_lines = |text: &str| -> Vec<String> {
+        text.lines()
+            .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|l| !l.is_empty())
+            .collect()
+    };
+    let src_lines = norm_lines(source_body);
+    if src_lines.is_empty() {
+        return true;
+    }
+    let note_lines: std::collections::HashSet<String> = norm_lines(body).into_iter().collect();
+    if note_lines.len() * 10 < src_lines.len() * 3 {
+        return true;
+    }
+    let src_body_lines: std::collections::HashSet<&str> = src_lines
+        .iter()
+        .map(String::as_str)
+        .filter(|l| !l.starts_with('#'))
+        .collect();
+    let overlap = note_lines
+        .iter()
+        .filter(|l| !l.starts_with('#') && src_body_lines.contains(l.as_str()))
+        .count();
+    overlap < 3
+}
+
+fn body_links_to(body: &str, original: &str) -> bool {
+    let mut rest = body;
+    while let Some(idx) = rest.find("](") {
+        rest = &rest[idx + 2..];
+        let Some(end) = rest.find(')') else {
+            break;
+        };
+        let raw_url = rest[..end].trim();
+        let raw_url = raw_url
+            .strip_prefix('<')
+            .and_then(|s| s.strip_suffix('>'))
+            .unwrap_or_else(|| raw_url.split_whitespace().next().unwrap_or(raw_url));
+        let url = raw_url
+            .split('#')
+            .next()
+            .unwrap_or(raw_url)
+            .split('?')
+            .next()
+            .unwrap_or(raw_url)
+            .replace('\\', "/");
+        let mut stripped = url.as_str();
+        loop {
+            if let Some(s) = stripped.strip_prefix("./") {
+                stripped = s;
+            } else if let Some(s) = stripped.strip_prefix("../") {
+                stripped = s;
+            } else {
+                break;
+            }
+        }
+        if stripped == original {
+            return true;
+        }
+        rest = &rest[end + 1..];
+    }
+    false
+}
+
 /// A `references/` note with `original_path` that copies a doc still in the
 /// repo becomes a short note that links to it: title, drafted summary and the
 /// path. Copies drift from their originals; a link can't. `None` when the
@@ -910,6 +981,9 @@ fn replace_copy_with_link(content: &str, rel_path: &Path, names: &NameIndex) -> 
     }
     let source = std::fs::read_to_string(repo_root.join(&original)).ok()?;
     let (_, source_body) = split(&source);
+    if is_pointer_note(body, &original, source_body) {
+        return None;
+    }
 
     // Frontmatter: keep everything but `aliases` (the copy's first heading
     // made a poor alias) and `summary` (redrafted from the original).
@@ -1818,6 +1892,17 @@ mod tests {
         let (kept, change) = upgrade_note(&gone, rel, &names);
         assert!(!change.copy_replaced_by_link);
         assert!(kept.contains("An old copy"));
+        // A short hand-authored pointer note linking to the original is preserved.
+        std::fs::write(
+            root.join("README.md"),
+            "# Project\n\nLine one.\nLine two.\nLine three.\nLine four.\nLine five.\n",
+        )
+        .unwrap();
+        let pointer = "---\ntype: reference\noriginal_path: README.md\nfiles:\n  - README.md\nstatus: active\naliases:\n  - \"Project README\"\nsummary: \"Links to the repository README.\"\ntags:\n  - doctrack/type/reference\n  - doctrack/status/active\n  - doctrack/audience/agent\n---\n# README.md\n\n> [!abstract] At a glance\n> Entry documentation for the repository.\n\nRead [README.md](../../README.md) for install and CLI usage.\n";
+        let (kept_ptr, ptr_change) =
+            upgrade_note(pointer, Path::new("references/readme.md"), &names);
+        assert!(!ptr_change.copy_replaced_by_link, "{ptr_change:?}");
+        assert_eq!(kept_ptr, pointer);
         let _ = std::fs::remove_dir_all(&root);
     }
     #[test]

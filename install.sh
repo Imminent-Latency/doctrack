@@ -17,6 +17,8 @@ OPTIONS:
                         (default: ./.agents/skills/doctrack/ in current directory)
     --no-lsp            Skip installing doctrack-lsp
     --binaries-only     Install binaries only (skip installing the Agent Skill)
+    --gitignore         Add the installed skill to ./.gitignore (project-local only)
+    --exclude           Add the installed skill to .git/info/exclude (project-local only)
     --bin-dir <DIR>     Install directory for binaries (default: ~/.local/bin)
     --version <TAG>     Install a specific release tag (default: latest release;
                         falls back to the newest vX.Y.Z git tag when the
@@ -30,6 +32,8 @@ ENVIRONMENT:
     DOCTRACK_GLOBAL             Set to 1/true for global skill install
     DOCTRACK_NO_LSP             Set to 1/true to skip doctrack-lsp
     DOCTRACK_BINARIES_ONLY      Set to 1/true to skip skill installation
+    DOCTRACK_GITIGNORE          Set to 1/true to add project skill to .gitignore
+    DOCTRACK_EXCLUDE            Set to 1/true to add project skill to .git/info/exclude
     DOCTRACK_RELEASE_BASE_URL   Override GitHub Releases base URL
 EOF
 }
@@ -44,6 +48,8 @@ is_truthy() {
 GLOBAL=0
 NO_LSP=0
 BINARIES_ONLY=0
+GITIGNORE=0
+EXCLUDE=0
 FORCE=0
 BIN_DIR="${DOCTRACK_INSTALL_DIR:-$HOME/.local/bin}"
 VERSION="${DOCTRACK_VERSION:-}"
@@ -53,6 +59,8 @@ BASE_URL="${BASE_URL%/}"
 if is_truthy "${DOCTRACK_GLOBAL:-}"; then GLOBAL=1; fi
 if is_truthy "${DOCTRACK_NO_LSP:-}"; then NO_LSP=1; fi
 if is_truthy "${DOCTRACK_BINARIES_ONLY:-}"; then BINARIES_ONLY=1; fi
+if is_truthy "${DOCTRACK_GITIGNORE:-}"; then GITIGNORE=1; fi
+if is_truthy "${DOCTRACK_EXCLUDE:-}"; then EXCLUDE=1; fi
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -66,6 +74,14 @@ while [ "$#" -gt 0 ]; do
       ;;
     --binaries-only)
       BINARIES_ONLY=1
+      shift
+      ;;
+    --gitignore)
+      GITIGNORE=1
+      shift
+      ;;
+    --exclude)
+      EXCLUDE=1
       shift
       ;;
     --force)
@@ -98,6 +114,15 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
+
+if [ "$GITIGNORE" -eq 1 ] && [ "$EXCLUDE" -eq 1 ]; then
+  echo "install.sh: --gitignore and --exclude cannot be combined" >&2
+  exit 1
+fi
+if [ "$GLOBAL" -eq 1 ] && { [ "$GITIGNORE" -eq 1 ] || [ "$EXCLUDE" -eq 1 ]; }; then
+  echo "install.sh: --gitignore and --exclude apply only to project-local installs (omit --global)" >&2
+  exit 1
+fi
 
 detect_target() {
   os="$(uname -s)"
@@ -319,20 +344,17 @@ else
 fi
 
 if [ "$BINARIES_ONLY" -eq 0 ]; then
-  if [ "$GLOBAL" -eq 1 ] && [ "$FORCE" -eq 1 ]; then
-    "$BIN_DIR/doctrack" install-skill --global --force
-  elif [ "$GLOBAL" -eq 1 ]; then
-    "$BIN_DIR/doctrack" install-skill --global
-  elif [ "$FORCE" -eq 1 ]; then
-    "$BIN_DIR/doctrack" install-skill --force
-  else
-    "$BIN_DIR/doctrack" install-skill
-  fi
+  set -- --root "$(pwd)" install-skill
+  if [ "$GLOBAL" -eq 1 ]; then set -- "$@" --global; fi
+  if [ "$FORCE" -eq 1 ]; then set -- "$@" --force; fi
+  if [ "$GITIGNORE" -eq 1 ]; then set -- "$@" --gitignore; fi
+  if [ "$EXCLUDE" -eq 1 ]; then set -- "$@" --exclude; fi
+  "$BIN_DIR/doctrack" "$@"
 fi
 
 if [ -d .doctrack ]; then
   MIGRATE_RC=0
-  "$BIN_DIR/doctrack" migrate --check >/dev/null 2>&1 || MIGRATE_RC=$?
+  "$BIN_DIR/doctrack" --root "$(pwd)" migrate --check >/dev/null 2>&1 || MIGRATE_RC=$?
   if [ "$MIGRATE_RC" -eq 1 ]; then
     printf '\nNote: Legacy v2/v3 doctrack layout detected in this project. Preview with: doctrack migrate --dry-run\n'
   fi

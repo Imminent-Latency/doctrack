@@ -1990,3 +1990,88 @@ fn pre_commit_rejects_conflict_markers_with_and_without_doctrack() {
     let fixed = git(bare, &["commit", "-q", "-m", "marked"]);
     assert!(fixed.status.success(), "{}", stderr(&fixed));
 }
+
+#[test]
+fn refresh_scopes_symbol_checks_to_components_and_uncovered_features() {
+    let fx = Fixture::new("refresh-scoped-symbols");
+    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+
+    fx.write(
+        "src/foo.rs",
+        "pub fn alpha() {}\npub fn beta_internal() {}\n",
+    );
+    fx.write(
+        "src/solo.rs",
+        "pub fn solo_entry() {}\npub fn solo_helper() {}\n",
+    );
+
+    // `_project.md` holds File Registry rows for both files (and omits `last_updated`).
+    // Neither row should trigger `Undocumented symbols` or missing `last_updated`.
+    fx.note(
+        "_project.md",
+        "---\nproject: demo\ntype: index\ndoctrack_version: \"4.3.0\"\ntags:\n  - doctrack/type/index\n  - doctrack/status/active\n  - doctrack/audience/agent\n---\n# Demo\n\n| Source File | Feature | Component |\n|---|---|---|\n| `src/foo.rs` | auth | [[components/auth/foo\\|Foo]] |\n| `src/solo.rs` | solo | [[features/solo\\|Solo]] |\n",
+    );
+    // Component covers `src/foo.rs` but misses `beta_internal` -> MUST warn.
+    fx.note(
+        "components/auth/foo.md",
+        &format!(
+            "---\nfeature: \"[[features/auth]]\"\ntype: component\nfiles:\n  - src/foo.rs\nlast_updated: \"{today}\"\nstatus: active\ntags:\n  - doctrack/type/component\n  - doctrack/status/active\n  - doctrack/audience/agent\n---\n# Foo\n\nUses `alpha`.\n"
+        ),
+    );
+    // Feature `auth` also lists `src/foo.rs` (already covered by component) -> MUST NOT warn.
+    fx.note(
+        "features/auth.md",
+        &format!(
+            "---\nfeature: auth\ntype: feature\nfiles:\n  - src/foo.rs\nlast_updated: \"{today}\"\nstatus: active\ntags:\n  - doctrack/type/feature\n  - doctrack/status/active\n  - doctrack/audience/agent\n---\n# Auth\n\nHigh-level overview. Links [[components/auth/foo|Foo]].\n"
+        ),
+    );
+    // Decision mentions `src/foo.rs` in inline backticks -> MUST NOT warn about symbols.
+    fx.note(
+        "decisions/chose-foo.md",
+        &format!(
+            "---\ntype: decision\nstatus: accepted\nlast_updated: \"{today}\"\ntags:\n  - doctrack/type/decision\n  - doctrack/status/accepted\n  - doctrack/audience/agent\n---\n# Decision: Chose Foo\n\nImplemented in `src/foo.rs`.\n"
+        ),
+    );
+    // Feature `solo` covers `src/solo.rs` with NO component note and misses `solo_helper` -> MUST warn.
+    fx.note(
+        "features/solo.md",
+        &format!(
+            "---\nfeature: solo\ntype: feature\nfiles:\n  - src/solo.rs\nlast_updated: \"{today}\"\nstatus: active\ntags:\n  - doctrack/type/feature\n  - doctrack/status/active\n  - doctrack/audience/agent\n---\n# Solo\n\nEntry point is `solo_entry`.\n"
+        ),
+    );
+
+    let report = json_out(&fx.run(&["--json", "refresh"]));
+    let stale = report["stale_notes"].as_array().unwrap();
+    let reasons_for = |path: &str| -> String {
+        stale
+            .iter()
+            .find(|n| n["note_path"] == path)
+            .map(|n| n["reasons"].to_string())
+            .unwrap_or_default()
+    };
+
+    assert!(
+        !reasons_for("_project.md").contains("Undocumented symbols"),
+        "_project.md should not be checked for symbols: {stale:#?}"
+    );
+    assert!(
+        !reasons_for("_project.md").contains("Missing `last_updated`"),
+        "_project.md with only registry rows should not warn on missing last_updated: {stale:#?}"
+    );
+    assert!(
+        !reasons_for("features/auth.md").contains("Undocumented symbols"),
+        "feature whose file has a component note should defer symbol checks: {stale:#?}"
+    );
+    assert!(
+        !reasons_for("decisions/chose-foo.md").contains("Undocumented symbols"),
+        "decision note should not be checked for symbols: {stale:#?}"
+    );
+    assert!(
+        reasons_for("components/auth/foo.md").contains("beta_internal"),
+        "component note must report missing symbols: {stale:#?}"
+    );
+    assert!(
+        reasons_for("features/solo.md").contains("solo_helper"),
+        "component-less feature note must report missing symbols: {stale:#?}"
+    );
+}

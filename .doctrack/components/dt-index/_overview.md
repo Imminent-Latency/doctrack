@@ -6,7 +6,7 @@ tags:
   - doctrack/status/active
   - doctrack/audience/human
 generated: true
-generated_hash: "sha256:e3401dbd6f094e6e4d6d961c47068d6aebb3edb3d0e8c15367900b96553f9d92"
+generated_hash: "sha256:fcb5e617180818a6ad321deb31f39fd9e564efa7c430d0f4e88cc1b7733e7c4d"
 ---
 
 # dt-index components
@@ -21,11 +21,11 @@ generated_hash: "sha256:e3401dbd6f094e6e4d6d961c47068d6aebb3edb3d0e8c15367900b96
 | [Conflict Blocks and Ledger](./conflict-blocks.md) | Writes and reads the conflict blocks the merge driver leaves in a note when both sides changed the same part, keeps the matching ledger entries… | active |
 | [Doc Matcher](./doc-matcher.md) | Links parsed VaultNote records and extracted CodeSymbol definitions into bidirectional sym_to_docs and doc_to_syms maps using three ordered confidence tiers (Exact, Strong, Fuzzy). | active |
 | [Index Integration Tests](./index-integration-tests.md) | Provides 21 fixture-based end-to-end tests in crates/dt-index/tests/index_integration.rs verifying full and vault-only Index::build, file reference resolution, Obsidian wikilink resolution, symbol caching, schema validation, confidence tiering, multi-language… | active |
-| [Index Store](./index-store.md) | Owns the thread-safe concurrent Index state (DashMap tables), executes full or vault-only project builds, caches tree-sitter results via Symbol Cache, resolves file references and Obsidian… | active |
+| [Index Store](./index-store.md) | Owns the concurrent Index state, builds full or vault-only symbol maps with Symbol Cache, resolves file references and Obsidian wikilinks, matches root gitignore rules, and… | active |
 | [Note Shape Checks](./note-shape-checks.md) | Finds the bullets and lists in a note body that are too long for a person to skim, for the LONG BULLET and LONG LIST… | active |
 | [Symbol Cache](./symbol-cache.md) | Persists tree-sitter symbol extraction results per source file in .doctrack/.cache/ (symbols-v1.json) keyed by (mtime_secs, mtime_nanos, size) so warm doctrack CLI and doctrack-lsp builds skip unchanged… | active |
 | [Symbol Extractor](./symbol-extractor.md) | Extracts typed CodeSymbol definitions (name, SymbolKind, start_line, end_line) from source files across 8 programming languages using tree-sitter S-expression queries. | active |
-| [Vault Location](./vault-location.md) | Finds the vault folder for a project: `DOCTRACK_VAULT`, then the personal vault mapping in doctrack's data folder, then `.doctrack/` in the repo. | active |
+| [Vault Location](./vault-location.md) | Finds the vault folder and mode (`shared`, `local`, or `personal`) for a project from `DOCTRACK_VAULT`, `vaults.json`, `.gitignore`, and `.git/info/exclude`. | active |
 | [Vault Parser](./vault-parser.md) | Parses .doctrack/ markdown notes into structured VaultNote records containing YAML Frontmatter, deduplicated FileRef entries, normalized wikilinks (normalize_wikilink_target), inline code identifiers, and UTF-8-safe summaries while ignoring… | active |
 | [Vault Validator](./vault-validator.md) | Provides shared, machine-readable vault note validation (validate_note and validate_vault) covering stale/ambiguous file references, line-bound checks, Obsidian-accurate wikilinks, doctrack/ tag taxonomy, and Mermaid diagram hygiene. | active |
 

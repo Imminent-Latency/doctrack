@@ -1,26 +1,27 @@
 ---
 type: overview
-summary: "Map of the 13 component notes for the dt-cli feature."
+summary: "Map of the 14 component notes for the dt-cli feature."
 tags:
   - doctrack/type/overview
   - doctrack/status/active
   - doctrack/audience/human
 generated: true
-generated_hash: "sha256:c41a3481bad3f9608951fad4b2d21ff47b883d2ae060f04f937915b5d18b8abc"
+generated_hash: "sha256:17d528d8fcefa569ab0c8c197e8ac8d58426083e4228303c6a0c80c82de451fd"
 ---
 
 # dt-cli components
 
 > [!abstract] At a glance
-> 13 component notes for [[features/dt-cli|dt-cli]]. dt-cli builds the standalone doctrack binary, which replaces the dt-mcp server with a daemon-free command line for code and doc queries, safe note moves, hook setup for many harnesses and migration to v4.
+> 14 component notes for [[features/dt-cli|dt-cli]]. dt-cli builds the standalone doctrack binary, which replaces the dt-mcp server with a daemon-free command line for code and doc queries, safe note moves, hook setup for many harnesses and migration to v4.
 > Open the [[components/dt-cli/_map.canvas|component map]] for this feature, or the [[_map.canvas|project map]] for the whole repo.
 
 | Note | What it does | Status |
 | --- | --- | --- |
-| [CLI Entrypoint](./cli-entrypoint.md) | Parses global options (--json, --root <DIR>, -V/--version, -h/--help) and subcommands (including legacy --coverage, --validate-note, --check-impact, --setup-hooks, and --update flags), then dispatches to dt_cli modules and… | active |
+| [CLI Entrypoint](./cli-entrypoint.md) | Parses global CLI options and subcommands (including `--gitignore` and `--exclude` on `init`, `mode`, and `install-skill`), dispatches to `dt_cli` modules, and formats text or JSON output. | active |
 | [CLI Commands](./commands.md) | Implements all read-only query, validation, search, refresh-planning, and self-update subcommands (coverage, validate, impact, docs_for_file, resolve_symbol, stale, refresh, search, backlinks, run_update) along with their JSON-serializable report… | active |
-| [Hooks and Migrate](./hooks-and-migrate.md) | Implements multi-harness lifecycle hook installation (setup_hooks for claude, gemini, cursor, codex, copilot, git, and auto) and deterministic v2/v3 → v4 repository migration (migrate with a… | active |
-| [Skill Installer and Release Distribution](./install-skill.md) | Embeds the skills/doctrack/ Agent Skill directly inside the doctrack binary (install-skill) and pairs it with zero-publish single-command installers (npx github:Imminent-Latency/doctrack, install.sh, install.ps1) backed by tag-triggered… | active |
+| [Hooks and Migrate](./hooks-and-migrate.md) | Installs lifecycle hooks across coding agents and Git, routes local/personal vaults to `.claude/settings.local.json`, and upgrades legacy v2/v3 repositories via `doctrack migrate`. | active |
+| [Ignore Blocks](./ignore-blocks.md) | Manages idempotent `# doctrack:start` and `# doctrack:end` blocks in `.gitignore` and `.git/info/exclude` for local vaults, project skills, and local hook configs. | active |
+| [Skill Installer and Release Distribution](./install-skill.md) | Embeds the skills/doctrack/ Agent Skill inside the doctrack binary with optional gitignore wiring and pairs it with single-command release installers. | active |
 | [Semantic Vault Merge Driver](./merge-driver.md) | Merges .doctrack/ notes for git by field, section and table row, and keeps both versions in a conflict block plus a ledger entry when both… | active |
 | [Nav Command](./nav-command.md) | `doctrack nav` shows where a note's code references point or which notes point at a file, and the migrate step that adds paths to bare… | active |
 | [Note Mover](./note-mover.md) | Safely moves or renames a .doctrack/ markdown note (move_note) and rewrites every incoming wikilink across the vault while preserving #heading/#^block anchors and \|alias text and… | active |
@@ -29,6 +30,6 @@ generated_hash: "sha256:c41a3481bad3f9608951fad4b2d21ff47b883d2ae060f04f937915b5
 | [Reconcile Pass](./reconcile-pass.md) | Runs the agent side of a reconcile pass: `next` hands out one batch, `done` checks it lost no fact and left no finding open, and… | active |
 | [Resolve Conflicts](./resolve-conflicts.md) | Runs the merge conflict queue: lists open conflict blocks, applies a side or merged text only when no fact is lost, defers or flags entries… | active |
 | [Release Update Checker and Skill Drift Detection](./update-check.md) | Provides non-blocking GitHub Release update notifications (check_for_update_cached in doctrack coverage, check_for_update_now for doctrack update --check) and Agent Skill version-drift detection (check_skill_version_drift) in crates/dt-cli/src/update_check.rs, presenting agents… | active |
-| [Vault Modes](./vault-modes.md) | Runs `doctrack init --mode`, `doctrack mode` and `doctrack vault path`: creates a shared or personal vault and moves it between the two after checking every… | active |
+| [Vault Modes](./vault-modes.md) | Creates vaults in `shared`, `local`, or `personal` mode and transitions among all three with SHA-256 verification and managed gitignore blocks. | active |
 
 <!-- Generated by `doctrack obsidian`. Edits here are overwritten: change the notes it lists, then run `doctrack obsidian`. -->

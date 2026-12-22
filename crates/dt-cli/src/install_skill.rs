@@ -2,7 +2,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use dt_index::vault_location::{self, Mode};
 use serde::Serialize;
+
+use crate::ignore::{
+    self, IgnoreTarget, LOCAL_MODE_IGNORE_ENTRIES, SKILL_IGNORE_ENTRIES, upsert_target_entries,
+};
 
 /// An embedded Agent Skill file compiled into the `doctrack` binary.
 #[derive(Debug, Clone, Copy)]
@@ -55,6 +60,8 @@ pub struct InstallSkillOptions {
     pub force: bool,
     /// Skip the `.claude/skills/doctrack` link (project and `--global` scopes only).
     pub no_claude_link: bool,
+    /// Optional `.gitignore` or `.git/info/exclude` target for project-local installs.
+    pub ignore_target: Option<IgnoreTarget>,
 }
 
 /// Summary of a `doctrack install-skill` invocation.
@@ -68,6 +75,9 @@ pub struct InstallSkillReport {
     /// What happened to `.claude/skills/doctrack` (absent for `--dir` installs).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub claude_link: Option<ClaudeLinkReport>,
+    /// Ignore file updated (`.gitignore` or `.git/info/exclude`), when applicable.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ignore_updated: Option<String>,
 }
 
 /// Relative target of `.claude/skills/doctrack`, from inside `.claude/skills/`.
@@ -101,6 +111,16 @@ fn resolve_home_dir() -> Result<PathBuf> {
 /// Install the embedded `doctrack` Agent Skill into `.agents/skills/doctrack/`,
 /// `~/.agents/skills/doctrack/` (`--global`), or a custom `--dir`.
 pub fn install_skill(root: &Path, opts: InstallSkillOptions) -> Result<InstallSkillReport> {
+    if opts.ignore_target.is_some() && (opts.global || opts.dir_override.is_some()) {
+        bail!(
+            "`--gitignore` and `--exclude` apply only to project-local installs (omit `--global` and `--dir`)"
+        );
+    }
+    // Validate `--exclude` up front so a non-git folder errors before writing files.
+    if let Some(ig) = opts.ignore_target {
+        let _ = ig.resolve_path(root)?;
+    }
+
     // `link_base` is the directory holding `.agents/` and `.claude/` (project root or home).
     let (target_dir, scope, link_base) = if let Some(dir) = opts.dir_override.clone() {
         (dir, "custom".to_string(), None)
@@ -130,6 +150,7 @@ pub fn install_skill(root: &Path, opts: InstallSkillOptions) -> Result<InstallSk
                 Some(base) => Some(ensure_claude_link(base, false)?),
                 None => None,
             };
+            let ignore_updated = maybe_update_skill_ignores(root, &scope, opts.ignore_target)?;
             return Ok(InstallSkillReport {
                 target_dir: target_dir.display().to_string(),
                 scope,
@@ -137,6 +158,7 @@ pub fn install_skill(root: &Path, opts: InstallSkillOptions) -> Result<InstallSk
                 files_written: Vec::new(),
                 skipped_symlink: true,
                 claude_link,
+                ignore_updated,
             });
         }
         fs::remove_file(&target_dir)
@@ -164,6 +186,7 @@ pub fn install_skill(root: &Path, opts: InstallSkillOptions) -> Result<InstallSk
         Some(base) => Some(ensure_claude_link(base, opts.force)?),
         None => None,
     };
+    let ignore_updated = maybe_update_skill_ignores(root, &scope, opts.ignore_target)?;
 
     Ok(InstallSkillReport {
         target_dir: target_dir.display().to_string(),
@@ -172,7 +195,36 @@ pub fn install_skill(root: &Path, opts: InstallSkillOptions) -> Result<InstallSk
         files_written,
         skipped_symlink: false,
         claude_link,
+        ignore_updated,
     })
+}
+
+fn maybe_update_skill_ignores(
+    root: &Path,
+    scope: &str,
+    requested: Option<IgnoreTarget>,
+) -> Result<Option<String>> {
+    if scope != "project" {
+        return Ok(None);
+    }
+    let loc = vault_location::locate(root);
+    let effective = requested.or_else(|| {
+        if loc.mode == Mode::Local {
+            ignore::detect_active_target(root)
+        } else {
+            None
+        }
+    });
+    let Some(target) = effective else {
+        return Ok(None);
+    };
+    let entries = if loc.mode == Mode::Local {
+        LOCAL_MODE_IGNORE_ENTRIES
+    } else {
+        SKILL_IGNORE_ENTRIES
+    };
+    let (_, changed) = upsert_target_entries(root, target, entries)?;
+    Ok(changed.then(|| target.label().to_string()))
 }
 
 /// Point `<base>/.claude/skills/doctrack` at `<base>/.agents/skills/doctrack`.
@@ -310,6 +362,11 @@ pub fn format_install_skill(r: &InstallSkillReport) -> String {
         if let Some(link) = &r.claude_link {
             out.push_str(&format_claude_link(link));
         }
+        if let Some(ig) = &r.ignore_updated {
+            out.push_str(&format!(
+                "Updated {ig} with doctrack skill ignore entries\n"
+            ));
+        }
         return out;
     }
 
@@ -325,6 +382,11 @@ pub fn format_install_skill(r: &InstallSkillReport) -> String {
     }
     if let Some(link) = &r.claude_link {
         out.push_str(&format_claude_link(link));
+    }
+    if let Some(ig) = &r.ignore_updated {
+        out.push_str(&format!(
+            "Updated {ig} with doctrack skill ignore entries\n"
+        ));
     }
     out
 }

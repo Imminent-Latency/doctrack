@@ -168,6 +168,10 @@ fn init_makes_a_shared_vault_by_default() {
         ignore.lines().any(|l| l == ".obsidian/workspace.json"),
         "{ignore}"
     );
+    assert!(
+        repo.root.join(".doctrack/_views.base").is_file(),
+        "init should create _views.base"
+    );
     assert!(hook(&repo, "pre-commit").contains("doctrack validate --all"));
     assert!(has_merge_driver(&repo));
     assert_eq!(vault_path(&repo), repo.root.join(".doctrack"));
@@ -311,6 +315,191 @@ fn going_shared_moves_a_vault_with_errors_and_says_so() {
         !commit.status.success(),
         "the pre-commit hook should block it"
     );
+}
+
+#[test]
+fn init_local_gitignore_and_exclude_keep_skills_hooks_and_agents_md_clean() {
+    // 1. `--gitignore` implies `--mode local`, writes `.gitignore`, and keeps
+    //    skills, `.claude/settings.local.json`, and newly created hooks out of git
+    //    without creating or editing `AGENTS.md` or `CLAUDE.md`.
+    let repo = empty_repo("init-local-gitignore");
+    repo.write(".gitignore", "target/\n");
+    repo.commit("add base gitignore");
+
+    let report = json(&repo.doctrack(&["--json", "init", "--gitignore"]));
+    assert_eq!(report["mode"], "local");
+    assert_eq!(report["created"], true);
+    assert_eq!(vault_path(&repo), repo.root.join(".doctrack"));
+    assert!(!hook(&repo, "pre-commit").contains("doctrack"));
+
+    repo.write(".doctrack/features/auth.md", BASE_NOTE);
+
+    let skill = json(&repo.doctrack(&["--json", "install-skill"]));
+    assert_eq!(skill["scope"], "project");
+    assert!(repo.root.join(".agents/skills/doctrack/SKILL.md").is_file());
+
+    let claude_hooks = json(&repo.doctrack(&["--json", "setup-hooks", "claude"]));
+    assert_eq!(
+        claude_hooks["installed"][0]["path"],
+        ".claude/settings.local.json"
+    );
+    assert!(!repo.root.join(".claude/settings.json").exists());
+    assert!(repo.root.join(".claude/settings.local.json").is_file());
+
+    let cursor_hooks = json(&repo.doctrack(&["--json", "setup-hooks", "cursor"]));
+    assert_eq!(cursor_hooks["installed"][0]["path"], ".cursor/hooks.json");
+
+    // `migrate` and `coverage` must not touch or complain about `AGENTS.md` / `CLAUDE.md`.
+    let mig = json(&repo.doctrack(&["--json", "migrate"]));
+    assert!(mig["instruction_case"].is_null(), "{mig}");
+    assert!(!repo.root.join("AGENTS.md").exists());
+    assert!(!repo.root.join("CLAUDE.md").exists());
+    let cov = json(&repo.doctrack(&["--json", "coverage"]));
+    let notices = cov["migration_notices"].to_string();
+    assert!(
+        !notices.contains("AGENTS.md"),
+        "local mode should not require AGENTS.md: {notices}"
+    );
+
+    // Only `.gitignore` itself shows up before committing `.gitignore`.
+    let dirty_before = text(&repo.ok(&["status", "--porcelain"]).stdout);
+    assert_eq!(dirty_before.trim(), "M .gitignore", "{dirty_before}");
+    repo.commit("commit optional doctrack gitignore block");
+    assert_eq!(text(&repo.ok(&["status", "--porcelain"]).stdout), "");
+
+    // 2. `--exclude` puts the block in `.git/info/exclude` with zero repo diff at all.
+    let stealth = empty_repo("init-local-exclude");
+    let rep2 = json(&stealth.doctrack(&["--json", "init", "--exclude"]));
+    assert_eq!(rep2["mode"], "local");
+    stealth.write(".doctrack/features/auth.md", BASE_NOTE);
+    assert!(stealth.doctrack(&["install-skill"]).status.success());
+    assert!(
+        stealth
+            .doctrack(&["setup-hooks", "claude"])
+            .status
+            .success()
+    );
+    assert_eq!(
+        text(&stealth.ok(&["status", "--porcelain"]).stdout),
+        "",
+        "--exclude leaves zero modified or untracked files in git status"
+    );
+    assert!(exclude(&stealth).contains("# doctrack:start"));
+    assert!(exclude(&stealth).contains("/.doctrack/"));
+    assert!(exclude(&stealth).contains("/.agents/skills/doctrack/"));
+}
+
+#[test]
+fn full_mode_matrix_shared_local_personal_and_ignore_target_switch() {
+    let repo = Repo::new("mode-full-matrix");
+    repo.write(".gitignore", "target/\n");
+    repo.write(".doctrack/components/login.md", BASE_NOTE);
+    repo.commit("base shared vault and gitignore");
+    let shared_dir = repo.root.join(".doctrack");
+    let before = file_hashes(&shared_dir).unwrap();
+
+    // shared -> local (default: .gitignore)
+    let to_local = json(&repo.doctrack(&["--json", "mode", "local"]));
+    assert_eq!(to_local["from"], "shared");
+    assert_eq!(to_local["to"], "local");
+    assert_eq!(to_local["changed"], true);
+    assert_eq!(vault_path(&repo), shared_dir);
+    assert_eq!(file_hashes(&shared_dir).unwrap(), before);
+    assert!(!hook(&repo, "pre-commit").contains("doctrack"));
+    assert!(!has_merge_driver(&repo));
+    assert!(repo.read(".gitignore").contains("# doctrack:start"));
+    repo.commit("switch vault to local gitignore");
+    assert_eq!(text(&repo.ok(&["ls-files", ".doctrack"]).stdout), "");
+    assert_eq!(text(&repo.ok(&["status", "--porcelain"]).stdout), "");
+
+    // local (.gitignore) -> local (--exclude) -> local (--gitignore)
+    let to_excl = json(&repo.doctrack(&["--json", "mode", "local", "--exclude"]));
+    assert_eq!(to_excl["changed"], true);
+    assert_eq!(repo.read(".gitignore"), "target/\n");
+    assert!(exclude(&repo).contains("# doctrack:start"));
+    repo.commit("move local ignores to info/exclude");
+
+    let back_gi = json(&repo.doctrack(&["--json", "mode", "local", "--gitignore"]));
+    assert_eq!(back_gi["changed"], true);
+    assert!(repo.read(".gitignore").contains("# doctrack:start"));
+    assert!(!exclude(&repo).contains(".doctrack"));
+    repo.commit("move local ignores back to .gitignore");
+
+    // local -> personal
+    let to_personal = json(&repo.doctrack(&["--json", "mode", "personal"]));
+    assert_eq!(to_personal["from"], "local");
+    assert_eq!(to_personal["to"], "personal");
+    let personal_dir = vault_path(&repo);
+    assert!(personal_dir.starts_with(repo.data_dir()));
+    assert!(!shared_dir.exists());
+    assert_eq!(file_hashes(&personal_dir).unwrap(), before);
+    assert_eq!(repo.read(".gitignore"), "target/\n");
+    repo.commit("switch local to personal");
+
+    // personal -> local (--exclude)
+    let p_to_local = json(&repo.doctrack(&["--json", "mode", "local", "--exclude"]));
+    assert_eq!(p_to_local["from"], "personal");
+    assert_eq!(p_to_local["to"], "local");
+    assert!(!personal_dir.exists());
+    assert_eq!(vault_path(&repo), shared_dir);
+    assert_eq!(file_hashes(&shared_dir).unwrap(), before);
+    assert_eq!(repo.read(".gitignore"), "target/\n");
+    assert!(exclude(&repo).contains("# doctrack:start"));
+
+    // local -> shared restores exact original .gitignore, hooks, and tracked files
+    let l_to_shared = json(&repo.doctrack(&["--json", "mode", "shared"]));
+    assert_eq!(l_to_shared["from"], "local");
+    assert_eq!(l_to_shared["to"], "shared");
+    assert!(!exclude(&repo).contains(".doctrack"));
+    assert_eq!(repo.read(".gitignore"), "target/\n");
+    assert!(hook(&repo, "pre-commit").contains("doctrack validate --all"));
+    assert!(has_merge_driver(&repo));
+    assert_eq!(file_hashes(&shared_dir).unwrap(), before);
+    repo.commit("restore shared vault");
+    assert_eq!(text(&repo.ok(&["status", "--porcelain"]).stdout), "");
+}
+
+#[test]
+fn shared_to_local_refuses_when_teammates_committed_to_vault() {
+    let repo = Repo::new("mode-local-teammate-refusal");
+    repo.edit(
+        ".doctrack/features/auth.md",
+        "Base overview.",
+        "Teammate overview.",
+    );
+    repo.ok(&["add", "-A"]);
+    repo.ok(&[
+        "-c",
+        "user.email=teammate@doctrack.local",
+        "commit",
+        "-q",
+        "-m",
+        "teammate edit",
+    ]);
+
+    let out = repo.doctrack(&["mode", "local"]);
+    assert!(!out.status.success());
+    let err = text(&out.stderr);
+    assert!(
+        err.contains("personal --keep-shared"),
+        "expected guidance to use personal --keep-shared, got: {err}"
+    );
+    assert_eq!(json(&repo.doctrack(&["--json", "mode"]))["to"], "shared");
+}
+
+#[test]
+fn install_skill_exclude_on_shared_repo_ignores_only_skills() {
+    let repo = Repo::new("install-skill-exclude-shared");
+    let rep = json(&repo.doctrack(&["--json", "install-skill", "--exclude"]));
+    assert_eq!(rep["ignore_updated"], ".git/info/exclude");
+    assert!(exclude(&repo).contains("/.agents/skills/doctrack/"));
+    assert!(!exclude(&repo).contains("/.doctrack/"));
+    assert_eq!(
+        json(&repo.doctrack(&["--json", "mode"]))["to"],
+        "shared",
+        "ignoring skills alone must leave the shared vault in shared mode"
+    );
+    assert_eq!(text(&repo.ok(&["status", "--porcelain"]).stdout), "");
 }
 
 fn with_env(repo: &Repo, vars: &[(&str, &Path)], args: &[&str]) -> Output {

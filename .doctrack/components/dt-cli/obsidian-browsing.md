@@ -3,7 +3,7 @@ feature: "[[features/dt-cli]]"
 type: component
 files:
   - crates/dt-cli/src/obsidian.rs
-last_updated: "2026-12-14"
+last_updated: "2026-12-22"
 status: active
 tags:
   - doctrack/type/component
@@ -29,6 +29,7 @@ summary: "Writes the files that make a vault easy for a person to browse in Obsi
 
 | File | Shared in git | What a person sees |
 | --- | --- | --- |
+| `_views.base` | Yes | Written from `VIEWS_BASE` only when missing; existing user edits are never overwritten or flagged stale. |
 | `_map.canvas` | Yes | Features arranged in dependency layers with boundary-anchored arrows and compact directory cards for concepts, decisions, and other cross-cutting notes. |
 | `components/<feature>/_map.canvas` | Yes | Per-feature component dependency canvas (for features with 2+ components), plus a compact section of related concepts, decisions, and interfaces. |
 | `<folder>/_overview.md` | Yes | A landing note per folder with two or more notes: a short callout linking to any component map, then tables of the notes with their summaries. |

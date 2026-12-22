@@ -4,7 +4,7 @@ type: component
 files:
   - crates/dt-index/src/refs.rs
   - crates/dt-index/src/nav.rs
-last_updated: "2026-12-14"
+last_updated: "2026-12-22"
 status: active
 tags:
   - doctrack/type/component
@@ -36,7 +36,7 @@ Lines count from 0 and columns are UTF-16 units, as the language server protocol
 
 A name followed by a path names one definition: `` `name` in `path` ``, `` `name` `path` ``, or a table row with the name in one cell and the path in a later one. Only `in`, `from`, `:`, `(`, `|` or a dash may sit between them.
 
-- In a Key Symbols section any such pair counts.
+- In a Key Symbols section any adjacent pair counts, and in a Key Symbols table (`| Symbol | File | Role |`) every unpaired symbol in column 1 pairs with a backticked or unbackticked file path in column 2 (marking the column-2 path `paired_only` when any symbol pairs).
 - Elsewhere the name must open its bullet or table cell, because a name in the middle of a sentence ("the test calls render in its setup file") usually names a use, not a definition.
 
 The path in a pair is `paired_only`, so it is not also linked as a file the note documents.
@@ -61,6 +61,7 @@ A bare name under three characters, or with more than eight definitions, gets no
 
 | Symbol | Role |
 | --- | --- |
+| `split_table_cells`, `cell_file_path` in `crates/dt-index/src/refs.rs` | Parse unescaped table cells and column-2 file paths for Key Symbols pairing. |
 | `scan` in `crates/dt-index/src/refs.rs` | Every reference in one note, with its `Span`. |
 | `resolve_ref` | Target and status for one reference. |
 | `NavCache` | The file editors read. |

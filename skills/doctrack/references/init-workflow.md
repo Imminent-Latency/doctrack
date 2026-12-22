@@ -8,10 +8,10 @@ Use a **depth-first, write-as-you-go, resumable** workflow so progress survives 
    - If `.claude_docs/` exists without `.doctrack/` → offer v1 migration ([migrations.md](migrations.md)).
    - If `.doctrack/_project.md` exists and `Current phase` is `complete` → ask before re-initializing; if `Current phase` is not `complete` → resume from that phase.
 2. **Check `doctrack` CLI:** Run `doctrack --version`. If missing and `cargo` is available, offer `cargo install --git https://github.com/Imminent-Latency/doctrack doctrack` (optional — vault authoring works without it).
-3. **Choose where the vault lives:** Ask the person once: a shared vault is `.doctrack/`, committed for everyone (the default); a personal vault lives outside the repo and only they see it. With the CLI, run `doctrack init --mode shared` or `doctrack init --mode personal`, then use the folder `doctrack vault path` prints as the vault root for every step below. A personal vault gets no `.gitignore`, hooks or commits. Without the CLI, only a shared vault is possible.
+3. **Choose where the vault lives:** Ask the person once: `shared` (the default) is `.doctrack/` committed for the team; `local` keeps `.doctrack/` in the repo while ignoring `.doctrack/`, `.agents/skills/doctrack/`, `.claude/skills/doctrack`, and `.claude/settings.local.json` in `.gitignore` (or `.git/info/exclude` with `--exclude`); `personal` stores the vault outside the repo. With the CLI, run `doctrack init --mode shared`, `doctrack init --mode local [--gitignore|--exclude]`, or `doctrack init --mode personal`, then use the folder `doctrack vault path` prints as the vault root for every step below. Neither `local` nor `personal` vaults install Git commit hooks or stage vault files. Without the CLI, only a shared or manually gitignored vault is possible.
 4. **Create the vault scaffold:**
    - Create `.doctrack/.obsidian/`, `features/`, `components/`, `concepts/`, `decisions/`, `interfaces/`, `guides/`, `references/`.
-   - Write `.doctrack/.gitignore` (`doctrack init` writes this one for you):
+   - Write `.doctrack/.gitignore` and `.doctrack/_views.base` (`doctrack init` writes both for you):
      ```gitignore
      .obsidian/workspace.json
      .obsidian/workspace-mobile.json
@@ -21,7 +21,7 @@ Use a **depth-first, write-as-you-go, resumable** workflow so progress survives 
      .obsidian/graph.json
      .cache/
      ```
-   - After the first notes exist, run `doctrack migrate --vault-only` once. It writes `.doctrack/_views.base`, the default Bases views (Bases is an Obsidian core plugin), and fills any missing `aliases` and `summary` properties. It also runs `doctrack obsidian`, which writes the map canvas, folder overviews, a folder color snippet and a bookmarks group. Commit `.obsidian/bookmarks.json` and `.obsidian/snippets/`; graph colors and the snippet switch stay in the personal files above, so each person runs `doctrack obsidian` once after cloning.
+   - After the first notes exist, run `doctrack obsidian`. It writes the map canvas, per-feature component maps, folder overviews, a folder color snippet, a bookmarks group, and `_views.base` if missing. Commit `.obsidian/bookmarks.json` and `.obsidian/snippets/`; graph colors and the snippet switch stay in the personal files above, so each person runs `doctrack obsidian` once after cloning. (`doctrack migrate --vault-only` is only needed when upgrading an older vault.)
 5. **Detect monorepo indicators:**
    - JS/TS (`workspaces` in `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `nx.json`), Rust (`[workspace]` in `Cargo.toml`), Java/Kotlin (`<modules>` in `pom.xml`, `settings.gradle*`), Go (multiple `go.mod`), `.gitmodules`, or `packages/`/`apps/`/`services/` sub-projects.
 
@@ -52,10 +52,11 @@ Update `Current phase` to `phase-3` in `_project.md`:
 2. **Decisions (`decisions/`):** Record key technology/design choices and rejected alternatives (target ~N/3 decisions).
 3. **Interfaces (`interfaces/`):** Document inter-module APIs, shared schemas, and trait/CLI boundaries.
 4. **Guides (`guides/`):** Write procedural `development.md` / `testing.md` / `deployment.md` (`doctrack/audience/human`).
-5. **Project instruction files (`AGENTS.md` + `CLAUDE.md`):**
-   - Wrap the Doctrack section in `<!-- doctrack:start -->` and `<!-- doctrack:end -->` markers inside canonical **`AGENTS.md`** (keeping total `AGENTS.md` concise).
-   - If `CLAUDE.md` does not exist, create a 1-line `CLAUDE.md` containing `@AGENTS.md`. If both already exist, run `doctrack migrate` collision-safe logic or prepend `@AGENTS.md` without overwriting custom rules.
-6. **Optional hooks:** Run `doctrack setup-hooks auto` (or target `claude`, `gemini`, `cursor`, `codex`, `copilot`, `git`) to install coverage + note validation hooks.
+5. **Project instruction files (`AGENTS.md` + `CLAUDE.md`, `shared` mode only):**
+   - In `local` or `personal` mode, skip modifying `AGENTS.md` and `CLAUDE.md` so tracked repository instruction files stay untouched (rely on the installed skill and local hooks instead).
+   - In `shared` mode, wrap the Doctrack section in `<!-- doctrack:start -->` and `<!-- doctrack:end -->` markers inside canonical **`AGENTS.md`** (keeping total `AGENTS.md` concise).
+   - If `CLAUDE.md` does not exist in `shared` mode, create a 1-line `CLAUDE.md` containing `@AGENTS.md`. If both already exist, run `doctrack migrate` collision-safe logic or prepend `@AGENTS.md` without overwriting custom rules.
+6. **Optional hooks:** Run `doctrack setup-hooks auto` (or target `claude`, `gemini`, `cursor`, `codex`, `copilot`, `git`) to install coverage + note validation hooks. In `local` and `personal` modes, `claude` hooks are written to `.claude/settings.local.json` and `git` commit hooks are skipped.
 
 ## Phase 4: Verify Completeness
 

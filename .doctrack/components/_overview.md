@@ -1,25 +1,25 @@
 ---
 type: overview
-summary: "Map of the 30 component notes in components, across 3 folders."
+summary: "Map of the 31 component notes in components, across 3 folders."
 tags:
   - doctrack/type/overview
   - doctrack/status/active
   - doctrack/audience/human
 generated: true
-generated_hash: "sha256:d64fa9d8b90fe13cca2aee46dcd4110e5fe31d3a06b0a107f1a36802f5cca04b"
+generated_hash: "sha256:7b556b871fa3f1d6ae60328c536b8ee7b1dba9dbf140b5f898745992238d5110"
 ---
 
 # Components
 
 > [!abstract] At a glance
-> Map of the 30 component notes in components, across 3 folders.
+> Map of the 31 component notes in components, across 3 folders.
 > The [[_map.canvas|project map]] shows how the features connect.
 
 ## Folders
 
 | Folder | Notes | What it covers |
 | --- | --- | --- |
-| [dt-cli](./dt-cli/_overview.md) | 13 | dt-cli builds the standalone doctrack binary, which replaces the dt-mcp server with a daemon-free command line for code and doc queries, safe note moves, hook setup for many harnesses and migration to v4. |
+| [dt-cli](./dt-cli/_overview.md) | 14 | dt-cli builds the standalone doctrack binary, which replaces the dt-mcp server with a daemon-free command line for code and doc queries, safe note moves, hook setup for many harnesses and migration to v4. |
 | [dt-index](./dt-index/_overview.md) | 11 | dt-index is the core bidirectional code↔documentation indexing library. |
 | [dt-lsp](./dt-lsp/_overview.md) | 5 | dt-lsp builds doctrack-lsp, a tower-lsp server that links code and .doctrack/ notes both ways: hover, definition, references, code lens, clickable refs, note search, open in Obsidian, and validate diagnostics. |
 

@@ -7,6 +7,7 @@ files:
   - crates/dt-cli/src/lib.rs
   - crates/dt-cli/src/main.rs
   - crates/dt-cli/src/commands.rs
+  - crates/dt-cli/src/ignore.rs
   - crates/dt-cli/src/install_skill.rs
   - crates/dt-cli/src/mv.rs
   - crates/dt-cli/src/obsidian.rs
@@ -16,7 +17,7 @@ files:
   - crates/dt-cli/src/properties.rs
   - crates/dt-cli/src/update_check.rs
   - crates/dt-cli/tests/cli_integration.rs
-last_updated: "2026-12-14"
+last_updated: "2026-12-21"
 status: active
 tags:
   - doctrack/type/feature
@@ -52,7 +53,8 @@ flowchart TD
 - [[components/dt-cli/note-mover|Note Mover]] — `move_note` and `rewrite_wikilinks_in_markdown` preserving `#anchor` and `|alias` suffixes while skipping code spans.
 - [[components/dt-cli/hooks-and-migrate|Hooks and Migrate]] — Multi-harness `setup_hooks` (`auto`, `claude`, `gemini`, `cursor`, `codex`, `copilot`, `git` + `pre-merge-commit`), collision-safe `migrate` (`--check`, `--harness-only`, `--vault-only`), and `check_migration_notices`.
 - [[components/dt-cli/merge-driver|Semantic Vault Merge Driver]] — `doctrack merge-driver` merging `.doctrack/` notes by field, section and row, with conflict blocks and ledger entries in place of git markers.
-- [[components/dt-cli/vault-modes|Vault Modes]] — `doctrack init --mode`, `doctrack mode` and `doctrack vault path`: shared or personal vaults and a checked move between them.
+- [[components/dt-cli/vault-modes|Vault Modes]] — `doctrack init --mode`, `doctrack mode` and `doctrack vault path`: `shared`, `local`, and `personal` vaults with verified moves and ignore wiring.
+- [[components/dt-cli/ignore-blocks|Ignore Blocks]] — Managed `# doctrack:start` and `# doctrack:end` blocks in `.gitignore` and `.git/info/exclude`.
 - [[components/dt-cli/reconcile|Reconcile]] — `doctrack reconcile plan`, `apply --mechanical` and `signal`: the opt-in quality pass for older vaults and the line `refresh` prints when one is worth it.
 - [[components/dt-cli/reconcile-pass|Reconcile Pass]] — `doctrack reconcile next`, `done`, `score`, `report` and `facts`: hands an agent one batch at a time and checks it lost no fact before the batch counts.
 - [[components/dt-cli/nav-command|Nav Command]] — `doctrack nav` and the migrate step that adds paths to bare Key Symbols names.
@@ -65,6 +67,7 @@ flowchart TD
 - `crates/dt-cli/src/lib.rs` — Re-exports `commands`, `hooks`, `migrate`, `mv`.
 - `crates/dt-cli/src/main.rs` — Binary entrypoint and subcommand dispatch.
 - `crates/dt-cli/src/commands.rs` — Core query, refresh, and release-update handlers + text formatters.
+- `crates/dt-cli/src/ignore.rs` — Managed `# doctrack:start` / `# doctrack:end` block writer and remover for `.gitignore` and `.git/info/exclude`.
 - `crates/dt-cli/src/install_skill.rs` — Embedded Agent Skill extraction and symlink-safe installation.
 - `crates/dt-cli/src/mv.rs` — Vault note move and backlink rewrite logic.
 - `crates/dt-cli/src/obsidian.rs` — Project map canvas, folder overviews and shared Obsidian colors and bookmarks.
@@ -85,7 +88,7 @@ flowchart TD
 
 ## API Surface
 
-Subcommands: `init [--mode shared|personal]`, `mode [shared|personal] [--keep-shared]`, `vault path`, `coverage`, `validate [<note> | --all] [--strict]`, `impact <file>`, `docs <file>`, `resolve <symbol>`, `resolve --list [--json] | --apply ID | --defer ID | --flag ID | --auto`, `stale`, `refresh`, `search <query>`, `mv <old> <new> [--dry-run]`, `backlinks <note>`, `setup-hooks [target] [--install-script]`, `migrate [--check|--dry-run] [--harness-only|--vault-only] [--no-claude-shim]`, `merge-driver <base> <ours> <theirs> [path]`, `cache [status | clear]`, `install-skill [-g|--global] [--dir <dir>] [--force]`, `update [--check] [--no-lsp] [--from-source] [--version <tag>] [--bin-dir <dir>]`.
+Subcommands: `init [--mode shared|local|personal] [--gitignore|--exclude]`, `mode [shared|local|personal] [--gitignore|--exclude] [--keep-shared]`, `vault path`, `coverage`, `validate [<note> | --all] [--strict]`, `impact <file>`, `docs <file>`, `resolve <symbol>`, `resolve --list [--json] | --apply ID | --defer ID | --flag ID | --auto`, `stale`, `refresh`, `search <query>`, `mv <old> <new> [--dry-run]`, `backlinks <note>`, `setup-hooks [target] [--install-script]`, `migrate [--check|--dry-run] [--harness-only|--vault-only] [--no-claude-shim]`, `merge-driver <base> <ours> <theirs> [path]`, `cache [status | clear]`, `install-skill [-g|--global] [--dir <dir>] [--force] [--gitignore|--exclude]`, `update [--check] [--no-lsp] [--from-source] [--version <tag>] [--bin-dir <dir>]`.
 
 ## Notes
 

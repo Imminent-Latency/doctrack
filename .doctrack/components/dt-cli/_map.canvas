@@ -2,11 +2,38 @@
   "edges": [
     {
       "color": "#3b82f6",
+      "fromNode": "7bc89fa3809276f0",
+      "fromSide": "bottom",
+      "id": "54f92c6f9d780259",
+      "toEnd": "arrow",
+      "toNode": "768e950fe86ef5c3",
+      "toSide": "top"
+    },
+    {
+      "color": "#3b82f6",
+      "fromNode": "60e1c8c0cc4b9163",
+      "fromSide": "bottom",
+      "id": "c471c6be15befa06",
+      "toEnd": "arrow",
+      "toNode": "768e950fe86ef5c3",
+      "toSide": "top"
+    },
+    {
+      "color": "#3b82f6",
       "fromNode": "8fc77135e09ff436",
       "fromSide": "bottom",
       "id": "15010faf0b8055ca",
       "toEnd": "arrow",
       "toNode": "371953bc0b25fa0c",
+      "toSide": "top"
+    },
+    {
+      "color": "#3b82f6",
+      "fromNode": "d50080ddb792055d",
+      "fromSide": "bottom",
+      "id": "7e4c806225d219a4",
+      "toEnd": "arrow",
+      "toNode": "768e950fe86ef5c3",
       "toSide": "top"
     }
   ],
@@ -22,7 +49,7 @@
     },
     {
       "color": "#3b82f6",
-      "height": 1658,
+      "height": 1398,
       "id": "d79b4256ec539bf0",
       "label": "Components",
       "type": "group",
@@ -32,13 +59,53 @@
     },
     {
       "color": "#3b82f6",
-      "height": 210,
+      "height": 232,
+      "id": "7bc89fa3809276f0",
+      "text": "**[[components/dt-cli/hooks-and-migrate|Hooks and Migrate]]**\nInstalls lifecycle hooks across coding agents and Git, routes local/personal vaults to `.claude/settings.local.json`, and upgrades legacy v2/v3 repositories via `doctrack migrate`.\nExternal: Interface: CLI Surface, dt-index",
+      "type": "text",
+      "width": 360,
+      "x": 60,
+      "y": 420
+    },
+    {
+      "color": "#3b82f6",
+      "height": 232,
+      "id": "60e1c8c0cc4b9163",
+      "text": "**[[components/dt-cli/install-skill|Skill Installer and Release Distribution]]**\nEmbeds the skills/doctrack/ Agent Skill inside the doctrack binary with optional gitignore wiring and pairs it with single-command release installers.\nExternal: Interface: CLI Surface",
+      "type": "text",
+      "width": 360,
+      "x": 520,
+      "y": 420
+    },
+    {
+      "color": "#3b82f6",
+      "height": 232,
+      "id": "d50080ddb792055d",
+      "text": "**[[components/dt-cli/vault-modes|Vault Modes]]**\nCreates vaults in `shared`, `local`, or `personal` mode and transitions among all three with SHA-256 verification and managed gitignore blocks.\nExternal: Interface: CLI Surface, dt-index",
+      "type": "text",
+      "width": 360,
+      "x": 980,
+      "y": 420
+    },
+    {
+      "color": "#3b82f6",
+      "height": 232,
       "id": "8fc77135e09ff436",
       "text": "**[[components/dt-cli/reconcile-pass|Reconcile Pass]]**\nRuns the agent side of a reconcile pass: `next` hands out one batch, `done` checks it lost no fact and left no finding open, and…\nExternal: Interface: CLI Surface, dt-index",
       "type": "text",
       "width": 360,
-      "x": 750,
+      "x": 1440,
       "y": 420
+    },
+    {
+      "color": "#3b82f6",
+      "height": 232,
+      "id": "768e950fe86ef5c3",
+      "text": "**[[components/dt-cli/ignore-blocks|Ignore Blocks]]**\nManages idempotent `# doctrack:start` and `# doctrack:end` blocks in `.gitignore` and `.git/info/exclude` for local vaults, project skills, and local hook configs.\nExternal: dt-index",
+      "type": "text",
+      "width": 360,
+      "x": 520,
+      "y": 792
     },
     {
       "color": "#3b82f6",
@@ -47,18 +114,18 @@
       "text": "**[[components/dt-cli/reconcile|Reconcile]]**\nRuns `doctrack reconcile plan`, `apply --mechanical` and `signal`: checks notes against the note rules and the code, makes fixes that need no agent, and says…\nExternal: Interface: CLI Surface, dt-index",
       "type": "text",
       "width": 360,
-      "x": 750,
-      "y": 770
+      "x": 980,
+      "y": 792
     },
     {
       "color": "#3b82f6",
       "height": 276,
       "id": "df49e93b2f68057b",
-      "text": "**[[components/dt-cli/cli-entrypoint|CLI Entrypoint]]**\nParses global options (--json, --root <DIR>, -V/--version, -h/--help) and subcommands (including legacy --coverage, --validate-note, --check-impact, --setup-hooks, and --update flags), then dispatches to dt_cli modules and…\nExternal: Interface: CLI Surface",
+      "text": "**[[components/dt-cli/cli-entrypoint|CLI Entrypoint]]**\nParses global CLI options and subcommands (including `--gitignore` and `--exclude` on `init`, `mode`, and `install-skill`), dispatches to `dt_cli` modules, and formats text or JSON output.\nExternal: Interface: CLI Surface",
       "type": "text",
       "width": 360,
       "x": 60,
-      "y": 1052
+      "y": 1074
     },
     {
       "color": "#3b82f6",
@@ -68,67 +135,47 @@
       "type": "text",
       "width": 360,
       "x": 520,
-      "y": 1052
+      "y": 1074
     },
     {
       "color": "#3b82f6",
       "height": 276,
-      "id": "7bc89fa3809276f0",
-      "text": "**[[components/dt-cli/hooks-and-migrate|Hooks and Migrate]]**\nImplements multi-harness lifecycle hook installation (setup_hooks for claude, gemini, cursor, codex, copilot, git, and auto) and deterministic v2/v3 → v4 repository migration (migrate with a…\nExternal: Interface: CLI Surface, dt-index",
-      "type": "text",
-      "width": 360,
-      "x": 980,
-      "y": 1052
-    },
-    {
-      "color": "#3b82f6",
-      "height": 276,
-      "id": "60e1c8c0cc4b9163",
-      "text": "**[[components/dt-cli/install-skill|Skill Installer and Release Distribution]]**\nEmbeds the skills/doctrack/ Agent Skill directly inside the doctrack binary (install-skill) and pairs it with zero-publish single-command installers (npx github:Imminent-Latency/doctrack, install.sh, install.ps1) backed by tag-triggered…\nExternal: Interface: CLI Surface",
-      "type": "text",
-      "width": 360,
-      "x": 1440,
-      "y": 1052
-    },
-    {
-      "color": "#3b82f6",
-      "height": 232,
       "id": "46aefa1ffbbb3b69",
       "text": "**[[components/dt-cli/merge-driver|Semantic Vault Merge Driver]]**\nMerges .doctrack/ notes for git by field, section and table row, and keeps both versions in a conflict block plus a ledger entry when both…\nExternal: Interface: CLI Surface",
       "type": "text",
       "width": 360,
-      "x": 60,
-      "y": 1378
+      "x": 980,
+      "y": 1074
     },
     {
       "color": "#3b82f6",
-      "height": 232,
+      "height": 276,
       "id": "90d8966ae738c4c9",
       "text": "**[[components/dt-cli/nav-command|Nav Command]]**\n`doctrack nav` shows where a note's code references point or which notes point at a file, and the migrate step that adds paths to bare…\nExternal: Interface: CLI Surface, dt-index",
       "type": "text",
       "width": 360,
-      "x": 520,
-      "y": 1378
+      "x": 1440,
+      "y": 1074
     },
     {
       "color": "#3b82f6",
-      "height": 232,
+      "height": 298,
       "id": "fac5d3beeca324c0",
       "text": "**[[components/dt-cli/note-mover|Note Mover]]**\nSafely moves or renames a .doctrack/ markdown note (move_note) and rewrites every incoming wikilink across the vault while preserving #heading/#^block anchors and |alias text and…\nExternal: Interface: CLI Surface, dt-index",
       "type": "text",
       "width": 360,
-      "x": 980,
-      "y": 1378
+      "x": 60,
+      "y": 1400
     },
     {
       "color": "#3b82f6",
-      "height": 232,
+      "height": 298,
       "id": "3b374d3e3b9b2f75",
       "text": "**[[components/dt-cli/obsidian-browsing|Obsidian Browsing]]**\nWrites the files that make a vault easy for a person to browse in Obsidian: a project map canvas, a landing note per folder, colors…\nExternal: Interface: CLI Surface, dt-index",
       "type": "text",
       "width": 360,
-      "x": 1440,
-      "y": 1378
+      "x": 520,
+      "y": 1400
     },
     {
       "color": "#3b82f6",
@@ -137,8 +184,8 @@
       "text": "**[[components/dt-cli/resolve-conflicts|Resolve Conflicts]]**\nRuns the merge conflict queue: lists open conflict blocks, applies a side or merged text only when no fact is lost, defers or flags entries…\nExternal: Interface: CLI Surface",
       "type": "text",
       "width": 360,
-      "x": 290,
-      "y": 1660
+      "x": 980,
+      "y": 1400
     },
     {
       "color": "#3b82f6",
@@ -147,18 +194,8 @@
       "text": "**[[components/dt-cli/update-check|Release Update Checker and Skill Drift Detection]]**\nProvides non-blocking GitHub Release update notifications (check_for_update_cached in doctrack coverage, check_for_update_now for doctrack update --check) and Agent Skill version-drift detection (check_skill_version_drift) in crates/dt-cli/src/update_check.rs, presenting agents…\nExternal: Interface: CLI Surface",
       "type": "text",
       "width": 360,
-      "x": 750,
-      "y": 1660
-    },
-    {
-      "color": "#3b82f6",
-      "height": 298,
-      "id": "d50080ddb792055d",
-      "text": "**[[components/dt-cli/vault-modes|Vault Modes]]**\nRuns `doctrack init --mode`, `doctrack mode` and `doctrack vault path`: creates a shared or personal vault and moves it between the two after checking every…\nExternal: Interface: CLI Surface, dt-index",
-      "type": "text",
-      "width": 360,
-      "x": 1210,
-      "y": 1660
+      "x": 1440,
+      "y": 1400
     },
     {
       "color": "#64748b",
@@ -168,7 +205,7 @@
       "type": "group",
       "width": 1860,
       "x": 0,
-      "y": 2218
+      "y": 1958
     },
     {
       "color": "#22c55e",
@@ -178,7 +215,7 @@
       "type": "text",
       "width": 360,
       "x": 330,
-      "y": 2278
+      "y": 2018
     },
     {
       "color": "#f97316",
@@ -188,7 +225,7 @@
       "type": "text",
       "width": 360,
       "x": 750,
-      "y": 2278
+      "y": 2018
     },
     {
       "color": "#eab308",
@@ -198,7 +235,7 @@
       "type": "text",
       "width": 360,
       "x": 1170,
-      "y": 2278
+      "y": 2018
     }
   ]
 }

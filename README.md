@@ -17,10 +17,11 @@ curl -fsSL https://raw.githubusercontent.com/Imminent-Latency/doctrack/main/inst
 irm https://raw.githubusercontent.com/Imminent-Latency/doctrack/main/install.ps1 | iex
 ```
 
-Pass `-g` or `--global`, or `-Global` in PowerShell, to install the skill to `~/.agents/skills/doctrack/`. Pass `--no-lsp`, or `-NoLsp` in PowerShell, to skip `doctrack-lsp`:
+Pass `-g` or `--global`, or `-Global` in PowerShell, to install the skill to `~/.agents/skills/doctrack/`. Pass `--gitignore` or `--exclude`, or `-Gitignore` or `-Exclude` in PowerShell, to add the project skill to `.gitignore` or `.git/info/exclude`. Pass `--no-lsp`, or `-NoLsp` in PowerShell, to skip `doctrack-lsp`:
 
 ```bash
 npx github:Imminent-Latency/doctrack -- -g --no-lsp
+npx github:Imminent-Latency/doctrack -- --exclude
 curl -fsSL https://raw.githubusercontent.com/Imminent-Latency/doctrack/main/install.sh | sh -s -- -g
 ```
 
@@ -40,11 +41,11 @@ Ask your coding agent to initialize the project:
 
 During initialization, the agent:
 
-1. Asks whether to create a shared vault in `.doctrack/` for git, or a personal vault outside the repository under `~/.local/share/doctrack/vaults/` on Linux, `~/Library/Application Support/doctrack/vaults/` on macOS, or `%APPDATA%\doctrack\vaults\` on Windows.
+1. Asks whether to create a `shared` vault in `.doctrack/` for git, a `local` vault in `.doctrack/` ignored in `.gitignore` or `.git/info/exclude` alongside project skills and `.claude/settings.local.json`, or a `personal` vault outside the repository under `~/.local/share/doctrack/vaults/` on Linux, `~/Library/Application Support/doctrack/vaults/` on macOS, or `%APPDATA%\doctrack\vaults\` on Windows.
 2. Maps modules, build files, and public interfaces into feature, component, concept, decision, and interface notes.
-3. Writes project instructions to `AGENTS.md`, writes an `@AGENTS.md` shim to `CLAUDE.md`, and generates the Obsidian browsing files.
+3. Generates the Obsidian browsing files, and in `shared` mode writes project instructions to `AGENTS.md` with an `@AGENTS.md` shim in `CLAUDE.md`. `local` and `personal` vaults leave `AGENTS.md` and `CLAUDE.md` untouched and write Claude hooks to `.claude/settings.local.json`.
 
-Switch storage modes later with `doctrack mode personal` or `doctrack mode shared`. Personal vaults do not switch with git branches. Open `.doctrack/` or the directory printed by `doctrack vault path` in Obsidian to browse the graph, the Bases views in `_views.base`, and the architecture map in `_map.canvas`.
+Switch storage modes later with `doctrack mode shared`, `doctrack mode local`, or `doctrack mode personal`. Personal vaults do not switch with git branches. Open `.doctrack/` or the directory printed by `doctrack vault path` in Obsidian to browse the graph, the Bases views in `_views.base`, and the architecture map in `_map.canvas`.
 
 ## Vault layout and linking
 
@@ -95,8 +96,8 @@ Every query and mutation command accepts `--json` and `--root <DIR>`.
 
 | Command | Purpose |
 |---------|---------|
-| `doctrack init [--mode shared\|personal]` | Create an empty shared or personal vault. |
-| `doctrack mode [shared\|personal] [--keep-shared]` | Show or switch the vault mode, verify copied file hashes, and stage git changes without committing. |
+| `doctrack init [--mode shared\|local\|personal] [--gitignore\|--exclude]` | Create an empty shared, local, or personal vault. |
+| `doctrack mode [shared\|local\|personal] [--gitignore\|--exclude] [--keep-shared]` | Show or switch the vault mode, verify copied file hashes, update ignore blocks, and stage git changes without committing. |
 | `doctrack vault path` | Print the active vault directory. |
 | `doctrack mv <OLD> <NEW> [--dry-run]` | Move or rename a note and rewrite incoming `[[wikilinks]]`. |
 | `doctrack obsidian [--check\|--dry-run]` | Write `_map.canvas`, per-feature `components/<feature>/_map.canvas` maps, folder `_overview.md` notes, colors, and bookmarks. |
@@ -111,7 +112,7 @@ Every query and mutation command accepts `--json` and `--root <DIR>`.
 | `doctrack migrate [--check\|--dry-run] [--harness-only\|--vault-only]` | Upgrade v2 and v3 repositories to `AGENTS.md`, `doctrack/audience/agent`, current hooks, and no `.mcp.json`. |
 | `doctrack reconcile signal \| apply --mechanical \| plan \| next \| done \| score \| report \| facts` | Measure rule and code drift, apply deterministic fixes, and run opt-in batched agent passes with fact-loss checks. |
 | `doctrack cache [status \| clear]` | Inspect or clear the `.doctrack/.cache/` symbol cache. |
-| `doctrack install-skill [-g\|--global] [--force] [--no-claude-link]` | Write the embedded Agent Skill and link `.claude/skills/doctrack`. |
+| `doctrack install-skill [-g\|--global] [--force] [--no-claude-link] [--gitignore\|--exclude]` | Write the embedded Agent Skill, link `.claude/skills/doctrack`, and ignore the skill in Git when requested. |
 | `doctrack update [--check] [--no-lsp] [--from-source]` | Check for or install `doctrack` and `doctrack-lsp` updates from GitHub Releases. |
 
 Environment variables:

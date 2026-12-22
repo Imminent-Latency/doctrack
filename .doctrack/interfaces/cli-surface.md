@@ -4,7 +4,7 @@ implementors:
   - dt-cli
 consumers:
   - doctrack-skill
-last_updated: "2026-12-12"
+last_updated: "2026-12-21"
 status: active
 tags:
   - doctrack/type/interface
@@ -23,11 +23,17 @@ The `doctrack` binary exposes all index, validation, note-movement, hook-setup, 
 ```mermaid
 classDiagram
     class DoctrackCli {
+        +init(mode, ignore_target) InitReport
+        +mode(to, keep_shared, ignore_target) ModeReport
+        +vault_path() VaultPathReport
         +coverage() CoverageReport
         +validate(note, strict) ValidateReport
         +impact(file) ImpactReport
         +docs(file) DocsForFileReport
-        +resolve(symbol) ResolveSymbolReport
+        +nav(path) NavReport
+        +resolve(symbol_or_conflict) Report
+        +reconcile(subcommand) Report
+        +obsidian(check, dry_run) ObsidianReport
         +stale() StaleReport
         +refresh() RefreshReport
         +search(query) SearchReport
@@ -37,7 +43,7 @@ classDiagram
         +migrate(dry_run, check, scope, no_claude_shim) MigrateReport
         +merge_driver(base, ours, theirs, path) MergeOutcome
         +cache(status | clear) CacheReport
-        +install_skill(global, dir, force) InstallSkillReport
+        +install_skill(global, dir, force, ignore_target) InstallSkillReport
         +update(check, no_lsp, from_source, version, bin_dir) Result
     }
 ```

@@ -225,17 +225,28 @@ pub fn setup_hooks(
         });
     }
 
+    let mode = dt_index::vault_location::locate(root).mode;
+    let uncommitted = mode.is_uncommitted();
+
     let targets: Vec<HookTarget> = match target {
-        HookTarget::Auto => detect_targets(root),
+        HookTarget::Auto => detect_targets(root, uncommitted),
         explicit => vec![explicit],
     };
 
     if targets.is_empty() {
-        notes.push(
-            "No harness directory (.claude, .gemini, .cursor, .codex, .github/hooks) or .git repo detected. \
-             Pass an explicit target: doctrack setup-hooks <claude|gemini|cursor|codex|copilot|git>."
-                .to_string(),
-        );
+        if uncommitted && resolve_git_dir(root).is_some() {
+            notes.push(format!(
+                "Vault mode is `{}` (excluded from Git commits), so Git pre-commit hooks were skipped. \
+                 Pass an agent target such as `doctrack setup-hooks claude` to configure local session hooks.",
+                mode.as_str()
+            ));
+        } else {
+            notes.push(
+                "No harness directory (.claude, .gemini, .cursor, .codex, .github/hooks) or .git repo detected. \
+                 Pass an explicit target: doctrack setup-hooks <claude|gemini|cursor|codex|copilot|git>."
+                    .to_string(),
+            );
+        }
         return Ok(SetupHooksReport {
             requested: target.as_str().to_string(),
             installed,
@@ -250,9 +261,38 @@ pub fn setup_hooks(
             HookTarget::Cursor => installed.push(install_cursor_hooks(root)?),
             HookTarget::Codex => installed.push(install_codex_hooks(root)?),
             HookTarget::Copilot => installed.push(install_copilot_hooks(root)?),
+            HookTarget::Git if uncommitted => {
+                notes.push(format!(
+                    "Skipped Git commit hooks and merge driver because the vault mode is `{}` (not tracked in Git).",
+                    mode.as_str()
+                ));
+            }
             HookTarget::Git => install_git_hooks(root, &mut installed, &mut notes)?,
             HookTarget::Auto => {}
         }
+    }
+
+    // In local/personal mode with an active managed ignore block, keep untracked
+    // hook config files ignored so `git status` stays clean across re-runs.
+    if uncommitted && let Some(ig_target) = crate::ignore::detect_active_target(root) {
+        let mut extra_ignores: Vec<String> = crate::ignore::SKILL_IGNORE_ENTRIES
+            .iter()
+            .map(|s| (*s).to_string())
+            .collect();
+        for h in &installed {
+            if matches!(
+                h.target.as_str(),
+                "claude" | "gemini" | "cursor" | "codex" | "copilot"
+            ) && !is_git_tracked(root, &h.path)
+            {
+                let anchored = format!("/{}", h.path.trim_start_matches('/'));
+                if !extra_ignores.contains(&anchored) {
+                    extra_ignores.push(anchored);
+                }
+            }
+        }
+        let refs: Vec<&str> = extra_ignores.iter().map(String::as_str).collect();
+        let _ = crate::ignore::upsert_target_entries(root, ig_target, &refs)?;
     }
 
     // Claude Code reads project skills only from `.claude/skills/`, so link the
@@ -293,7 +333,7 @@ pub fn setup_hooks(
     })
 }
 
-fn detect_targets(root: &Path) -> Vec<HookTarget> {
+fn detect_targets(root: &Path, uncommitted: bool) -> Vec<HookTarget> {
     let mut detected = Vec::new();
     if root.join(".claude").is_dir() {
         detected.push(HookTarget::Claude);
@@ -310,7 +350,7 @@ fn detect_targets(root: &Path) -> Vec<HookTarget> {
     if root.join(".github").join("hooks").is_dir() {
         detected.push(HookTarget::Copilot);
     }
-    if detected.is_empty() && resolve_git_dir(root).is_some() {
+    if detected.is_empty() && !uncommitted && resolve_git_dir(root).is_some() {
         detected.push(HookTarget::Git);
     }
     detected
@@ -335,9 +375,17 @@ pub fn format_setup_hooks(r: &SetupHooksReport) -> String {
     out
 }
 
-/// Check whether `.claude/settings.json` contains legacy v3 (`doctrack-mcp` / `mcp__obsidian__`) hooks.
+fn claude_settings_filename(root: &Path) -> &'static str {
+    if dt_index::vault_location::locate(root).mode.is_uncommitted() {
+        "settings.local.json"
+    } else {
+        "settings.json"
+    }
+}
+
+/// Check whether the active Claude settings file contains legacy v3 (`doctrack-mcp` / `mcp__obsidian__`) hooks.
 pub fn has_legacy_claude_hooks(root: &Path) -> bool {
-    let path = root.join(".claude").join("settings.json");
+    let path = root.join(".claude").join(claude_settings_filename(root));
     let Ok(raw) = std::fs::read_to_string(&path) else {
         return false;
     };
@@ -396,9 +444,10 @@ fn session_command(root: &Path) -> &'static str {
     }
 }
 
-/// Install or upgrade Claude Code hooks in `.claude/settings.json`.
+/// Install or upgrade Claude Code hooks in `.claude/settings.json` (shared mode)
+/// or `.claude/settings.local.json` (local/personal mode).
 pub fn install_claude_hooks(root: &Path) -> Result<InstalledHook> {
-    let path = root.join(".claude").join("settings.json");
+    let path = root.join(".claude").join(claude_settings_filename(root));
     let mut session_cmd = serde_json::json!({
         "type": "command",
         "command": session_command(root),
@@ -766,6 +815,14 @@ fn upsert_vault_gitattributes(root: &Path) -> Result<String> {
         std::fs::write(&attr_path, format!("{rule}\n"))?;
         Ok("created".to_string())
     }
+}
+
+fn is_git_tracked(root: &Path, rel: &str) -> bool {
+    std::process::Command::new("git")
+        .args(["ls-files", "--", rel])
+        .current_dir(root)
+        .output()
+        .is_ok_and(|o| o.status.success() && !String::from_utf8_lossy(&o.stdout).trim().is_empty())
 }
 
 fn is_real_git_repo(root: &Path) -> bool {

@@ -288,42 +288,81 @@ fn main() -> Result<()> {
         }
         "init" => {
             let mut mode: Option<Mode> = None;
+            let mut ignore_target: Option<dt_cli::ignore::IgnoreTarget> = None;
             let mut idx = 0usize;
             while idx < rest.len() {
                 match rest[idx].as_str() {
                     "--mode" => {
                         let Some(m) = rest.get(idx + 1).and_then(|v| Mode::parse(v)) else {
-                            fail_usage("`init --mode` takes `shared` or `personal`");
+                            fail_usage("`init --mode` takes `shared`, `local`, or `personal`");
                         };
                         mode = Some(m);
                         idx += 2;
                     }
+                    "--gitignore" => {
+                        if ignore_target == Some(dt_cli::ignore::IgnoreTarget::Exclude) {
+                            fail_usage("`--gitignore` and `--exclude` cannot be combined");
+                        }
+                        ignore_target = Some(dt_cli::ignore::IgnoreTarget::Gitignore);
+                        idx += 1;
+                    }
+                    "--exclude" => {
+                        if ignore_target == Some(dt_cli::ignore::IgnoreTarget::Gitignore) {
+                            fail_usage("`--gitignore` and `--exclude` cannot be combined");
+                        }
+                        ignore_target = Some(dt_cli::ignore::IgnoreTarget::Exclude);
+                        idx += 1;
+                    }
                     other => fail_usage(&format!("unknown option `{other}` for `init`")),
                 }
             }
-            let mode = mode.unwrap_or_else(ask_mode);
-            let report = vault_mode::init(&root, mode)?;
+            let mode = match mode {
+                Some(m) => m,
+                None if ignore_target.is_some() => Mode::Local,
+                None => ask_mode(),
+            };
+            let report = vault_mode::init_with_options(&root, mode, ignore_target)?;
             emit(&report, json, format_init)?;
         }
         "mode" => {
             let mut target: Option<Mode> = None;
             let mut keep_shared = false;
+            let mut ignore_target: Option<dt_cli::ignore::IgnoreTarget> = None;
             for arg in rest {
                 match arg.as_str() {
                     "--keep-shared" => keep_shared = true,
+                    "--gitignore" => {
+                        if ignore_target == Some(dt_cli::ignore::IgnoreTarget::Exclude) {
+                            fail_usage("`--gitignore` and `--exclude` cannot be combined");
+                        }
+                        ignore_target = Some(dt_cli::ignore::IgnoreTarget::Gitignore);
+                    }
+                    "--exclude" => {
+                        if ignore_target == Some(dt_cli::ignore::IgnoreTarget::Gitignore) {
+                            fail_usage("`--gitignore` and `--exclude` cannot be combined");
+                        }
+                        ignore_target = Some(dt_cli::ignore::IgnoreTarget::Exclude);
+                    }
                     other if target.is_none() && Mode::parse(other).is_some() => {
                         target = Mode::parse(other);
                     }
                     other => fail_usage(&format!(
-                        "unknown argument `{other}` for `mode` (use `shared` or `personal`)"
+                        "unknown argument `{other}` for `mode` (use `shared`, `local`, or `personal`)"
                     )),
                 }
             }
             let report = match target {
-                Some(to) => vault_mode::set_mode(&root, to, keep_shared)?,
+                Some(to) => {
+                    vault_mode::set_mode_with_options(&root, to, keep_shared, ignore_target)?
+                }
                 None => {
                     if keep_shared {
                         fail_usage("`--keep-shared` goes with `mode personal`");
+                    }
+                    if ignore_target.is_some() {
+                        fail_usage(
+                            "`--gitignore` and `--exclude` go with `mode local` or `mode personal`",
+                        );
                     }
                     vault_mode::current(&root)
                 }
@@ -357,6 +396,20 @@ fn main() -> Result<()> {
                     }
                     "--no-claude-link" => {
                         opts.no_claude_link = true;
+                        idx += 1;
+                    }
+                    "--gitignore" => {
+                        if opts.ignore_target == Some(dt_cli::ignore::IgnoreTarget::Exclude) {
+                            fail_usage("`--gitignore` and `--exclude` cannot be combined");
+                        }
+                        opts.ignore_target = Some(dt_cli::ignore::IgnoreTarget::Gitignore);
+                        idx += 1;
+                    }
+                    "--exclude" => {
+                        if opts.ignore_target == Some(dt_cli::ignore::IgnoreTarget::Gitignore) {
+                            fail_usage("`--gitignore` and `--exclude` cannot be combined");
+                        }
+                        opts.ignore_target = Some(dt_cli::ignore::IgnoreTarget::Exclude);
                         idx += 1;
                     }
                     "--dir" => {
@@ -497,16 +550,15 @@ fn ask_mode() -> Mode {
         return Mode::Shared;
     }
     print!(
-        "Where should the vault live?\n  shared: .doctrack/ in the repo, committed for everyone (default)\n  personal: outside the repo, only for you\nMode [shared]: "
+        "Where should the vault live?\n  shared: .doctrack/ in the repo, committed for everyone (default)\n  local: .doctrack/ in the repo, ignored in .gitignore\n  personal: outside the repo, only for you\nMode [shared]: "
     );
     let _ = std::io::stdout().flush();
     let mut line = String::new();
     let _ = std::io::stdin().lock().read_line(&mut line);
     match line.trim() {
         "" => Mode::Shared,
-        other => {
-            Mode::parse(other).unwrap_or_else(|| fail_usage("mode must be `shared` or `personal`"))
-        }
+        other => Mode::parse(other)
+            .unwrap_or_else(|| fail_usage("mode must be `shared`, `local`, or `personal`")),
     }
 }
 
@@ -520,10 +572,14 @@ USAGE:
     doctrack [--json] [--root <DIR>] <COMMAND> [ARGS]
 
 COMMANDS:
-    init [--mode shared|personal]  Create an empty vault: in the repo (shared, committed)
-                                   or outside it (personal). Asks when no mode is given
-    mode [shared|personal]         Show the vault's mode, or switch it. Copies and checks
-            [--keep-shared]        every file, stages changes, never commits
+    init [--mode shared|local|personal]
+            [--gitignore|--exclude]
+                                   Create an empty vault: shared (committed), local
+                                   (.doctrack/ ignored via .gitignore or .git/info/exclude),
+                                   or personal (outside the repo). Asks when no mode is given
+    mode [shared|local|personal]   Show the vault's mode, or switch it. Verifies copied
+            [--gitignore|--exclude]  files, updates ignore blocks, stages changes, never
+            [--keep-shared]        commits
     vault path                     Print where the vault is; exits 1 if it doesn't exist
     coverage                       Vault coverage summary and undocumented files
     validate [NOTE | --all]        Validate file refs, wikilinks, tags, and Mermaid
@@ -578,6 +634,7 @@ COMMANDS:
     install-skill [-g|--global]    Install the embedded doctrack Agent Skill into
             [--dir <DIR>] [--force]  .agents/skills/doctrack and link
             [--no-claude-link]     .claude/skills/doctrack to it for Claude Code
+            [--gitignore|--exclude]  Optionally ignore the installed skill in Git
     update [--check] [--no-lsp]    Check for or install doctrack updates from GitHub Releases
             [--from-source] [--version <TAG>] [--bin-dir <DIR>]
 

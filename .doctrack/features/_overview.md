@@ -6,7 +6,7 @@ tags:
   - doctrack/status/active
   - doctrack/audience/human
 generated: true
-generated_hash: "sha256:4329fb5772e200952b26a089b7f825e52b14118a48c00d831a7b7f363148c690"
+generated_hash: "sha256:0ee01e1dc8dcf408f4593c8af6a5bdb1c141ba01e070109de1907a5d0aae8966"
 ---
 
 # Features
@@ -18,7 +18,7 @@ generated_hash: "sha256:4329fb5772e200952b26a089b7f825e52b14118a48c00d831a7b7f36
 | Feature | What it does | Components | Status |
 | --- | --- | --- | --- |
 | [doctrack-skill](./doctrack-skill.md) | skills/doctrack/SKILL.md and skills/doctrack/references/ implement the Agent Skills-compliant behavioral specification for coding agents. | 0 | active |
-| [dt-cli](./dt-cli.md) | dt-cli builds the standalone doctrack binary, which replaces the dt-mcp server with a daemon-free command line for code and doc queries, safe note moves, hook… | 13 | active |
+| [dt-cli](./dt-cli.md) | dt-cli builds the standalone doctrack binary, which replaces the dt-mcp server with a daemon-free command line for code and doc queries, safe note moves, hook… | 14 | active |
 | [dt-index](./dt-index.md) | dt-index is the core bidirectional code↔documentation indexing library. | 11 | active |
 | [dt-lsp](./dt-lsp.md) | dt-lsp builds doctrack-lsp, a tower-lsp server that links code and .doctrack/ notes both ways: hover, definition, references, code lens, clickable refs, note search, open in… | 5 | active |
 | [dt-watch](./dt-watch.md) | dt-watch provides debounced recursive filesystem watching over both .doctrack/ and the project root, keeping the shared Index current in long-lived server processes (dt-mcp and dt-lsp)… | 1 | active |

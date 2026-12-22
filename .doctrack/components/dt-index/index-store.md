@@ -5,7 +5,7 @@ files:
   - crates/dt-index/src/index.rs
   - crates/dt-index/src/lib.rs
   - crates/dt-index/src/gitignore.rs
-last_updated: "2026-12-14"
+last_updated: "2026-12-21"
 status: active
 tags:
   - doctrack/type/component
@@ -24,7 +24,7 @@ related:
   - "[[decisions/separated-verified-vs-fuzzy-links|Separated Verified vs Fuzzy Links]]"
 aliases:
   - "Index Store"
-summary: "Owns the thread-safe concurrent Index state (DashMap tables), executes full or vault-only project builds, caches tree-sitter results via Symbol Cache, resolves file references and Obsidian wikilinks (WikilinkResolution, backlinks_for_note), and performs deadlock-free incremental relinking and removal."
+summary: "Owns the concurrent Index state, builds full or vault-only symbol maps with Symbol Cache, resolves file references and Obsidian wikilinks, matches root gitignore rules, and runs incremental relinking."
 ---
 # Index Store
 
@@ -54,5 +54,5 @@ flowchart TD
 - Resolution & query methods: `resolve_file_ref`, `resolve_abbreviated_path`, `resolve_wikilink`, `backlinks_for_note`, `docs_for_symbol`, `verified_docs_for_symbol`, `definitions_of`, `symbols_for_note`.
 - Incremental methods: `set_symbols`, `unlink_note`, `reindex_note`, `remove_note`, `reindex_code_file`, `remove_code_file`, `relink_notes_for_file`, `flush_symbol_cache`.
 - Limits: `DEFAULT_MAX_INDEXED_FILES`, `max_indexed_files`.
-- `GitIgnore` in `crates/dt-index/src/gitignore.rs`: a small matcher for the root `.gitignore` and `.git/info/exclude`, so validation can tell when a note names a file that git never tracks. Nested `.gitignore` files are not read.
+- `GitIgnore` and `git_exclude_paths` in `crates/dt-index/src/gitignore.rs`: match rules from root `.gitignore` and git `info/exclude` (including linked worktrees where `.git` is a `gitdir:` file), providing `is_ignored` for file references and `is_dir_ignored` for `local` vault detection. Nested `.gitignore` files are not read.
 

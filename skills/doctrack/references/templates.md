@@ -70,6 +70,12 @@ doctrack_version: "4.1.0"
 aliases:
   - "Feature Name"
 summary: "One sentence on what the feature does."
+depends_on:
+  - "[[features/auth|Authentication]]"
+implements:
+  - "[[interfaces/api-contract|API Contract]]"
+related:
+  - "[[concepts/data-model|Data Model]]"
 files:
   - src/path/to/file.ts
 last_updated: YYYY-MM-DD
@@ -82,7 +88,11 @@ tags:
 
 # Feature Name
 
+> [!abstract] At a glance
+> One to three sentences on what this feature does and when to open this note.
+
 ## Purpose
+
 What this feature does and why it exists.
 
 ## Architecture
@@ -94,7 +104,10 @@ flowchart TD
 ```
 
 ## Key Files
-- `src/path/to/file.ts` — Main entry point
+
+| File | Role |
+| --- | --- |
+| `src/path/to/file.ts` | Main entry point. |
 
 ## Components
 
@@ -113,14 +126,12 @@ views:
       - last_updated
 ```
 
-## Dependencies
-- **Internal**: [[features/auth|Authentication]]
-- **Concepts**: [[concepts/data-model|Data Model]]
-- **Interfaces**: [[interfaces/api-contract|API Contract]]
-
 ## API Surface
+
 Key exports, endpoints, or CLI commands.
 ```
+
+Record structural edges in the frontmatter link properties (`depends_on`, `used_by`, `implements`, `related`). Add a `## Relationships` bullet only when it explains why a link exists or names the symbol that carries it.
 
 ## Component Note (`components/{feature}/{name}.md`)
 
@@ -193,6 +204,8 @@ summary: "One sentence on the pattern."
 related_features:
   - "[[features/feature-a]]"
   - "[[features/feature-b]]"
+related:
+  - "[[decisions/relevant-decision|Why we chose this approach]]"
 last_updated: YYYY-MM-DD
 status: active
 tags:
@@ -203,7 +216,11 @@ tags:
 
 # Concept Name
 
+> [!abstract] At a glance
+> One to three sentences describing the pattern and where it applies.
+
 ## What it is
+
 Clear explanation of the cross-cutting pattern and why it matters.
 
 ## Where it appears
@@ -215,11 +232,10 @@ graph LR
     class C,F1,F2 internal-link;
 ```
 
-- [[features/feature-a|Feature A]] — How it uses this concept
-- [[features/feature-b|Feature B]] — How it uses this concept
-
-## Key decisions
-- [[decisions/relevant-decision|Why we chose this approach]]
+| Feature | How it applies this concept |
+| --- | --- |
+| [[features/feature-a\|Feature A]] | How Feature A uses this pattern. |
+| [[features/feature-b\|Feature B]] | How Feature B uses this pattern. |
 ```
 
 ## Decision Note (`decisions/{name}.md`)
@@ -231,6 +247,8 @@ Create decisions for non-trivial architectural choices and rejected approaches s
 type: decision
 status: accepted
 date: YYYY-MM-DD
+aliases:
+  - "Decision: Title"
 summary: "One sentence on what was chosen."
 related_features:
   - "[[features/feature-a]]"
@@ -245,7 +263,11 @@ tags:
 
 # Decision: Title
 
+> [!abstract] At a glance
+> One to two sentences stating the choice and its main trade-off.
+
 ## Status
+
 **Accepted** | **Rejected** | **Superseded by [[decisions/other|Other]]**
 
 When a decision is superseded, set `status: superseded` and the `doctrack/status/superseded` tag, add `superseded_by: "[[decisions/other]]"`, and open the body with a callout:
@@ -254,18 +276,21 @@ When a decision is superseded, set `status: superseded` and the `doctrack/status
 > Replaced by [[decisions/other|Other]] on YYYY-MM-DD. Do not re-propose this approach.
 
 ## Context
+
 Problem statement and constraints.
 
 ## Decision
+
 What was chosen (or rejected).
 
 ## Alternatives considered
 
 | Alternative | Pros | Cons | Why rejected |
-|-------------|------|------|-------------|
+| --- | --- | --- | --- |
 | Option A | Fast | Fragile | Lacked reliability |
 
 ## Consequences
+
 Trade-offs accepted and follow-up impact.
 ```
 
@@ -274,6 +299,8 @@ Trade-offs accepted and follow-up impact.
 ```markdown
 ---
 type: interface
+aliases:
+  - "Interface: Name"
 summary: "One sentence on the contract."
 implementors:
   - "[[features/feature-a]]"
@@ -289,6 +316,9 @@ tags:
 
 # Interface: Name
 
+> [!abstract] At a glance
+> One to three sentences on the contract boundary, who implements it, and who consumes it.
+
 ## Contract
 
 ```mermaid
@@ -298,15 +328,12 @@ classDiagram
     }
 ```
 
-## Implementors
-- [[features/feature-a|Feature A]]
-
-## Consumers
-- [[features/feature-b|Feature B]]
-
 ## Validation rules
+
 Key invariants on the boundary.
 ```
+
+Add an `## Implementors` or `## Consumers` body entry only when it explains how a feature uses the contract beyond the frontmatter `implementors` and `consumers` lists.
 
 ## Note Shape for People
 
@@ -330,10 +357,38 @@ People open notes in Obsidian to understand a part of the project quickly, so ev
 - **`_map.canvas` & `<folder>/_map.canvas`:** `_map.canvas` arranges features into topological dependency layers with clean boundary-anchored arrows and compact directory cards for concepts, decisions, and other cross-cutting notes. Features with two or more components also receive a `components/<feature>/_map.canvas` component map showing internal component dependencies and related notes. Cards come from `aliases`, `summary`, `status`, `feature`, `depends_on` and `used_by`, so good properties make a good map.
 - **`<folder>/_overview.md`:** a landing note for each folder with two or more notes. It opens with an at-a-glance callout and lists the folder's notes in a table with their summaries. Frontmatter: `type: overview`, `generated: true` and `generated_hash`, tags `doctrack/type/overview`, `doctrack/status/active`, `doctrack/audience/human`. Validate warns if someone edits one by hand.
 
-## Guide (`guides/{name}.md`) & Reference (`references/{name}.md`)
+## Guide (`guides/{name}.md`)
 
-- **Guides** (`doctrack/type/guide`, `doctrack/status/active`, `doctrack/audience/human`): procedural step-by-step instructions only (`setup.md`, `development.md`, `testing.md`, `deployment.md`).
-- **References** (`doctrack/type/reference`, `doctrack/status/active`, `doctrack/audience/agent`): short notes that link to pre-existing repo docs (`original_path:` and `files:` in frontmatter, a `summary`, and the doc's path). Link, don't copy: a copy drifts from the original.
+Guides (`doctrack/type/guide`, `doctrack/status/active`, `doctrack/audience/human`) hold procedural step-by-step instructions only (`setup.md`, `development.md`, `testing.md`, `deployment.md`).
+
+## Reference Note (`references/{name}.md`)
+
+Link to existing repository documentation instead of copying its text, because copies drift from the original.
+
+```markdown
+---
+type: reference
+original_path: docs/guide.md
+files:
+  - docs/guide.md
+aliases:
+  - "Guide"
+summary: "One sentence on what the linked document covers."
+last_updated: YYYY-MM-DD
+status: active
+tags:
+  - doctrack/type/reference
+  - doctrack/status/active
+  - doctrack/audience/agent
+---
+
+# docs/guide.md
+
+> [!abstract] At a glance
+> Short pointer to the repository document and when to read it.
+
+Read the full document in `docs/guide.md` ([open original](../../docs/guide.md)).
+```
 
 ## Properties and Links (schema 4.1)
 
@@ -351,7 +406,7 @@ Obsidian treats a quoted wikilink in frontmatter as a real link: it appears in t
 
 - Use full project-relative paths in `files:` frontmatter and File Registry tables.
 - Avoid glob patterns (`*Foo.rs`) or abbreviated `...` paths.
-- Keep hypothetical/non-existent filenames inside fenced code blocks — inline backtick paths outside code fences are parsed as real `FileRef`s and checked by `doctrack validate`.
+- Keep hypothetical or non-existent filenames inside fenced code blocks. Inline backtick paths outside code fences are parsed as real `FileRef` entries and checked by `doctrack validate`.
 - Always use UTC `YYYY-MM-DD` for `last_updated` because `doctrack refresh` compares against file UTC modification dates.
 - Never put `[[wikilinks]]` or `#hex` colors inside `mermaid` fenced blocks.
 - A Mermaid node with `class ... internal-link;` links to its label, or to its ID when it has no label. Make that label a note path or title (`A[components/auth/session|Session]` or `A[Session Manager]`). `doctrack validate` warns about `internal-link` nodes that match no note; drop the class from nodes that are not notes, such as source files.

@@ -259,43 +259,101 @@ fn is_table_row(line: &str) -> bool {
     t.starts_with('|') && !t.chars().all(|c| matches!(c, '|' | '-' | ':' | ' '))
 }
 
+/// Byte `(start, end)` ranges of each cell inside a Markdown table row,
+/// splitting on unescaped `|` delimiters.
+fn split_table_cells(line: &str) -> Vec<(usize, usize)> {
+    let bytes = line.as_bytes();
+    let mut pipes = Vec::new();
+    let mut idx = 0;
+    while idx < bytes.len() {
+        if bytes[idx] == b'\\' {
+            idx += 2;
+            continue;
+        }
+        if bytes[idx] == b'|' {
+            pipes.push(idx);
+        }
+        idx += 1;
+    }
+    let mut cells = Vec::new();
+    for pair in pipes.windows(2) {
+        cells.push((pair[0] + 1, pair[1]));
+    }
+    if let Some(&last) = pipes.last()
+        && !line[last + 1..].trim().is_empty()
+    {
+        cells.push((last + 1, line.len()));
+    }
+    cells
+}
+
+/// Extract a file path occupying an entire table cell, with or without
+/// surrounding backticks. Returns `(byte_start, byte_end, path, line, had_backticks)`.
+fn cell_file_path(
+    line: &str,
+    cell: (usize, usize),
+) -> Option<(usize, usize, &str, Option<u32>, bool)> {
+    let slice = &line[cell.0..cell.1];
+    let inner_start = cell.0 + (slice.len() - slice.trim_start().len());
+    let trimmed = slice.trim();
+    let (text, offset, had_backticks) =
+        match trimmed.strip_prefix('`').and_then(|t| t.strip_suffix('`')) {
+            Some(t) if !t.contains('`') => (t.trim(), 1 + (t.len() - t.trim_start().len()), true),
+            _ => (trimmed, 0, false),
+        };
+    let (path, file_line) = split_line_suffix(text);
+    if !crate::vault::looks_like_path(path) {
+        return None;
+    }
+    let start = inner_start + offset;
+    Some((start, start + text.len(), path, file_line, had_backticks))
+}
+
 fn scan_body_line(i: u32, line: &str, key_symbols: bool, refs: &mut Vec<NoteRef>) {
     let row = is_table_row(line);
     let pairable = row || is_list_item(line);
+    let cells = if row {
+        split_table_cells(line)
+    } else {
+        Vec::new()
+    };
 
     // The first cell of a table row is a File Registry entry when it names a
     // path, with or without backticks.
     let mut first_cell_span: Option<(usize, usize)> = None;
-    if row {
-        let lead = line.find('|').unwrap_or(0) + 1;
-        let cell_end = line[lead..]
-            .find('|')
-            .map(|e| lead + e)
-            .unwrap_or(line.len());
-        let cell = &line[lead..cell_end];
-        let inner_start = lead + (cell.len() - cell.trim_start().len());
-        let trimmed = cell.trim();
-        let (text, offset) = match trimmed.strip_prefix('`').and_then(|t| t.strip_suffix('`')) {
-            Some(t) => (t.trim(), 1 + (t.len() - t.trim_start().len())),
-            None => (trimmed, 0),
-        };
-        if crate::vault::looks_like_path(split_line_suffix(text).0) {
-            let start = inner_start + offset;
-            let (path, file_line) = split_line_suffix(text);
-            refs.push(NoteRef {
-                span: span_of(i, line, start, start + text.len()),
-                text: text.to_string(),
-                source: RefSource::RegistryTable,
-                target: RefTarget::File {
-                    path: path.to_string(),
-                    line: file_line,
-                    paired: false,
-                },
-                key_symbols,
-            });
-            first_cell_span = Some((start, start + text.len()));
-        }
+    if let Some(&first_cell) = cells.first()
+        && let Some((start, end, path, file_line, _)) = cell_file_path(line, first_cell)
+    {
+        let text = &line[start..end];
+        refs.push(NoteRef {
+            span: span_of(i, line, start, end),
+            text: text.to_string(),
+            source: RefSource::RegistryTable,
+            target: RefTarget::File {
+                path: path.to_string(),
+                line: file_line,
+                paired: false,
+            },
+            key_symbols,
+        });
+        first_cell_span = Some((start, end));
     }
+
+    // In `## Key Symbols` tables (`| Symbol | File | Role |`), column 2 may
+    // hold a bare (unbackticked) or backticked file path for column 1's symbols.
+    let cell2_file = if key_symbols && cells.len() >= 2 {
+        cell_file_path(line, cells[1]).map(|(start, end, path, file_line, had_backticks)| {
+            (
+                span_of(i, line, start, end),
+                line[start..end].to_string(),
+                path.to_string(),
+                file_line,
+                had_backticks,
+            )
+        })
+    } else {
+        None
+    };
 
     let spans = backtick_spans(line);
     let mut line_refs: Vec<NoteRef> = Vec::new();
@@ -343,6 +401,29 @@ fn scan_body_line(i: u32, line: &str, key_symbols: bool, refs: &mut Vec<NoteRef>
         });
     }
 
+    // If column 2 of a Key Symbols table had an unbackticked file path, add it
+    // as a File ref so column-1 symbols can pair with it and editors can click it.
+    if let Some((c2_span, ref c2_text, ref c2_path, c2_line, false)) = cell2_file {
+        let pos = line_refs
+            .iter()
+            .position(|r| r.span.start > c2_span.start)
+            .unwrap_or(line_refs.len());
+        line_refs.insert(
+            pos,
+            NoteRef {
+                span: c2_span,
+                text: c2_text.clone(),
+                source: RefSource::Inline,
+                target: RefTarget::File {
+                    path: c2_path.clone(),
+                    line: c2_line,
+                    paired: false,
+                },
+                key_symbols,
+            },
+        );
+    }
+
     if pairable {
         // Two spans pair only when nothing but a joining word or mark sits
         // between them, so `a` calls `b` in `src/x.rs` pairs `b` alone.
@@ -386,6 +467,38 @@ fn scan_body_line(i: u32, line: &str, key_symbols: bool, refs: &mut Vec<NoteRef>
                 *file = Some(path.clone());
                 *file_span = Some(next_span);
                 *paired = true;
+            }
+        }
+
+        // In Key Symbols tables, pair every still-unpaired symbol in column 1
+        // (including comma-separated symbols or symbols followed by a note like
+        // `(constant)`) with the file path in column 2.
+        if let Some((c2_span, _, ref c2_path, _, _)) = cell2_file
+            && first_cell_span.is_none()
+        {
+            let c1 = span_of(i, line, cells[0].0, cells[0].1);
+            let mut paired_any = false;
+            for r in &mut line_refs {
+                if r.span.start >= c1.start
+                    && r.span.end <= c1.end
+                    && let RefTarget::Symbol {
+                        file, file_span, ..
+                    } = &mut r.target
+                    && file.is_none()
+                {
+                    *file = Some(c2_path.clone());
+                    *file_span = Some(c2_span);
+                    paired_any = true;
+                }
+            }
+            if paired_any {
+                for r in &mut line_refs {
+                    if r.span == c2_span
+                        && let RefTarget::File { paired, .. } = &mut r.target
+                    {
+                        *paired = true;
+                    }
+                }
             }
         }
     }
@@ -553,6 +666,38 @@ mod tests {
         let r = find(&refs, "Session.refresh");
         assert_eq!(r.symbol(), Some(("refresh", Some("Session"))));
         assert_eq!(r.paired_file(), Some("src/session.ts"));
+    }
+
+    #[test]
+    fn key_symbols_table_pairs_multiple_symbols_notes_and_unbackticked_paths() {
+        let note = "\
+# Map
+
+## Key Symbols
+
+| Symbol | File | Role |
+| --- | --- | --- |
+| `Map` | src/components/map/index.tsx | Bare path in col 2 |
+| `Map` (constant) | `src/components/map/DynamicMap.tsx` | Annotated symbol |
+| `init`, `InitReport`, `format_init` | `crates/dt-cli/src/mode.rs` | Comma list |
+";
+        let refs = scan(note);
+        let maps: Vec<&NoteRef> = refs.iter().filter(|r| r.text == "Map").collect();
+        assert_eq!(maps.len(), 2);
+        assert_eq!(maps[0].paired_file(), Some("src/components/map/index.tsx"));
+        assert_eq!(
+            maps[1].paired_file(),
+            Some("src/components/map/DynamicMap.tsx")
+        );
+        for sym in ["init", "InitReport", "format_init"] {
+            assert_eq!(
+                find(&refs, sym).paired_file(),
+                Some("crates/dt-cli/src/mode.rs"),
+                "{sym} should pair with column 2"
+            );
+        }
+        let bare = find(&refs, "src/components/map/index.tsx");
+        assert!(matches!(bare.target, RefTarget::File { paired: true, .. }));
     }
 
     #[test]

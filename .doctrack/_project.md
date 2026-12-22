@@ -4,7 +4,7 @@ type: index
 doctrack_version: "4.1.0"
 monorepo: false
 initialized: "2026-12-01"
-last_updated: "2026-12-14"
+last_updated: "2026-12-21"
 files:
   - AGENTS.md
   - CLAUDE.md
@@ -93,6 +93,7 @@ Current phase: **complete**
 | `crates/dt-cli/src/lib.rs` | dt-cli | [[components/dt-cli/cli-entrypoint\|CLI Entrypoint]] |
 | `crates/dt-cli/src/main.rs` | dt-cli | [[components/dt-cli/cli-entrypoint\|CLI Entrypoint]] |
 | `crates/dt-cli/src/commands.rs` | dt-cli | [[components/dt-cli/commands\|CLI Commands]] |
+| `crates/dt-cli/src/ignore.rs` | dt-cli | [[components/dt-cli/ignore-blocks\|Ignore Blocks]] |
 | `crates/dt-cli/src/install_skill.rs` | dt-cli | [[components/dt-cli/install-skill\|Skill Installer and Release Distribution]] |
 | `crates/dt-cli/src/merge_driver.rs` | dt-cli | [[components/dt-cli/merge-driver\|Semantic Vault Merge Driver]] |
 | `crates/dt-cli/src/resolve.rs` | dt-cli | [[components/dt-cli/resolve-conflicts\|Resolve Conflicts]] |

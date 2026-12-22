@@ -354,15 +354,16 @@ def cmd_run(args) -> int:
 
 
 def mode_round_trip(binary: str, work: Path, only) -> tuple[bool, list[dict], dict]:
-    """Move the fixture's vault to personal mode and back, then score it again.
-    doctrack's data folder is a temp dir, so the user's own config is untouched."""
+    """Move the fixture's vault through local and personal modes and back to
+    shared, then score it again. doctrack's data folder is a temp dir, so the
+    user's own config is untouched."""
     data = Path(tempfile.mkdtemp(prefix="doctrack-eval-data-"))
     env = dict(os.environ, DOCTRACK_DATA_DIR=str(data))
     env.pop("DOCTRACK_VAULT", None)
     steps: list[dict] = []
     try:
         subprocess.run(["git", "config", "user.email", "eval@doctrack.invalid"], cwd=work, check=True)
-        for target in ("personal", "shared"):
+        for target in ("local", "personal", "shared"):
             proc = subprocess.run([binary, "--json", "--root", str(work), "mode", target],
                                   capture_output=True, text=True, env=env)
             rec = {"command": f"mode {target}", "exit_code": proc.returncode}

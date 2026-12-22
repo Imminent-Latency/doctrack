@@ -19,7 +19,7 @@ metadata:
 
 Doctrack maintains a local **knowledge graph** in `.doctrack/` (a standard Obsidian vault committed to git) as persistent memory across sessions, harnesses, and team members. Use native file tools to read and write notes directly, and the `doctrack` CLI for tree-sitter code↔doc indexing, validation, backlinks, and safe note moves.
 
-**Vault location:** A shared vault is `.doctrack/` in the repo. A personal vault lives outside the repo, for one person, and nothing in the repo points at it. `doctrack vault path` prints the vault folder and exits 1 when there is none. Everywhere this skill says `.doctrack/`, use that folder. In a personal vault, never stage or commit vault files.
+**Vault location:** A `shared` vault is `.doctrack/` committed in the repo. A `local` vault is `.doctrack/` in the repo, ignored in `.gitignore` or `.git/info/exclude` alongside project-installed skills and `.claude/settings.local.json`. A `personal` vault lives outside the repo, for one person, and nothing in the repo points at it. `doctrack vault path` prints the vault folder and exits 1 when there is none. Everywhere this skill says `.doctrack/`, use that folder. In `local` or `personal` mode, never stage or commit vault files, and leave tracked `AGENTS.md` and `CLAUDE.md` untouched.
 
 ## Knowledge Graph Structure
 
@@ -118,8 +118,8 @@ All query/mutation commands support `--json` and `--root <DIR>` (default: `DOCTR
 
 | Command | Speed | Purpose |
 |---------|-------|---------|
-| `doctrack init [--mode shared\|personal]` | Instant | Create an empty vault: `shared` (default) is `.doctrack/` with git hooks and the merge driver; `personal` is a folder outside the repo. Asks when run in a terminal without `--mode` |
-| `doctrack mode [shared\|personal] [--keep-shared]` | Fast vault-only | Show or switch the vault mode. Copies every file, checks the copy, stages the change and never commits. Going personal keeps the shared vault when other people have committed to it, or with `--keep-shared` |
+| `doctrack init [--mode shared\|local\|personal] [--gitignore\|--exclude]` | Instant | Create an empty vault: `shared` (default, committed `.doctrack/` with git hooks), `local` (`.doctrack/` ignored via `.gitignore` or `.git/info/exclude`), or `personal` (outside the repo). Passing `--gitignore` or `--exclude` implies `local` |
+| `doctrack mode [shared\|local\|personal] [--gitignore\|--exclude] [--keep-shared]` | Fast vault-only | Show or switch the vault mode. Verifies copied files, updates ignore blocks, stages changes, and never commits. Going personal keeps the shared vault when others committed to it, or with `--keep-shared` |
 | `doctrack vault path` | Instant | Print the vault folder; exits 1 when there is none |
 | `doctrack coverage` | Full index (cached) | Vault note count, code files, verified/fuzzy links, undocumented files |
 | `doctrack validate [NOTE \| --all] [--strict]` | Full index (cached) | Validate file refs, line bounds, wikilinks, tags, Mermaid blocks, and `` `name` in `path` `` pairs whose name is gone or moved; `--strict` also shows hints, such as a Key Symbols name that several files define |
@@ -144,7 +144,7 @@ All query/mutation commands support `--json` and `--root <DIR>` (default: `DOCTR
 | `doctrack migrate [--check\|--dry-run] [--harness-only\|--vault-only]` | Fast vault-only | Check/apply v2/v3 → v4 upgrades (`AGENTS.md`, `doctrack/audience/agent`, hooks, `.mcp.json`) |
 | `doctrack merge-driver <BASE> <OURS> <THEIRS> [PATH]` | Instant | Git merge driver for `.doctrack/`: merges fields, sections and rows, and keeps both versions in a conflict block plus a `.doctrack/.conflicts/` ledger entry instead of git markers |
 | `doctrack cache [status \| clear]` | Instant | Inspect or clear the `.doctrack/.cache/` symbol cache |
-| `doctrack install-skill [-g\|--global]` | Instant | Install the embedded doctrack Agent Skill into `.agents/skills/doctrack/` and link `.claude/skills/doctrack` to it |
+| `doctrack install-skill [-g\|--global] [--gitignore\|--exclude]` | Instant | Install the embedded doctrack Agent Skill into `.agents/skills/doctrack/`, link `.claude/skills/doctrack`, and optionally ignore it in Git |
 | `doctrack update [--check] [--no-lsp] [--from-source]` | Network | Check for or install `doctrack` and `doctrack-lsp` updates from GitHub Releases |
 
 Parsed tree-sitter symbols are cached atomically in `.doctrack/.cache/symbols-v1.json` (gitignored) keyed by file `(mtime, size)` so warm CLI and `doctrack-lsp` runs skip unchanged files.

@@ -2,6 +2,8 @@ param(
     [switch]$Global,
     [switch]$NoLsp,
     [switch]$BinariesOnly,
+    [switch]$Gitignore,
+    [switch]$Exclude,
     [switch]$Force,
     [string]$Version = "",
     [string]$BinDir = "",
@@ -16,7 +18,7 @@ doctrack single-command installer (Windows PowerShell)
 
 USAGE:
     irm https://raw.githubusercontent.com/Imminent-Latency/doctrack/main/install.ps1 | iex
-    .\install.ps1 [-Global] [-NoLsp] [-BinariesOnly] [-BinDir <DIR>] [-Version <TAG>] [-Force]
+    .\install.ps1 [-Global] [-NoLsp] [-BinariesOnly] [-Gitignore] [-Exclude] [-BinDir <DIR>] [-Version <TAG>] [-Force]
 
 ENVIRONMENT:
     DOCTRACK_INSTALL_DIR        Override default ~/.local/bin install directory
@@ -24,6 +26,8 @@ ENVIRONMENT:
     DOCTRACK_GLOBAL             Set to 1/true for global skill install
     DOCTRACK_NO_LSP             Set to 1/true to skip doctrack-lsp
     DOCTRACK_BINARIES_ONLY      Set to 1/true to skip skill installation
+    DOCTRACK_GITIGNORE          Set to 1/true to add project skill to .gitignore
+    DOCTRACK_EXCLUDE            Set to 1/true to add project skill to .git/info/exclude
     DOCTRACK_RELEASE_BASE_URL   Override GitHub Releases base URL
 "@
     exit 0
@@ -38,6 +42,14 @@ function Test-TruthyEnv($name) {
 if (-not $Global -and (Test-TruthyEnv "DOCTRACK_GLOBAL")) { $Global = $true }
 if (-not $NoLsp -and (Test-TruthyEnv "DOCTRACK_NO_LSP")) { $NoLsp = $true }
 if (-not $BinariesOnly -and (Test-TruthyEnv "DOCTRACK_BINARIES_ONLY")) { $BinariesOnly = $true }
+if (-not $Gitignore -and (Test-TruthyEnv "DOCTRACK_GITIGNORE")) { $Gitignore = $true }
+if (-not $Exclude -and (Test-TruthyEnv "DOCTRACK_EXCLUDE")) { $Exclude = $true }
+if ($Gitignore -and $Exclude) {
+    throw "-Gitignore and -Exclude cannot be combined."
+}
+if ($Global -and ($Gitignore -or $Exclude)) {
+    throw "-Gitignore and -Exclude apply only to project-local installs (omit -Global)."
+}
 if ([string]::IsNullOrWhiteSpace($Version)) { $Version = $env:DOCTRACK_VERSION }
 if ([string]::IsNullOrWhiteSpace($BinDir)) {
     if (-not [string]::IsNullOrWhiteSpace($env:DOCTRACK_INSTALL_DIR)) {
@@ -127,9 +139,12 @@ try {
     Write-Output "Installed $($Bins -join ' and ') ($Tag) into $BinDir"
 
     if (-not $BinariesOnly) {
-        $SkillArgs = @("install-skill")
+        $CwdPath = (Get-Location).Path
+        $SkillArgs = @("--root", $CwdPath, "install-skill")
         if ($Global) { $SkillArgs += "--global" }
         if ($Force) { $SkillArgs += "--force" }
+        if ($Gitignore) { $SkillArgs += "--gitignore" }
+        if ($Exclude) { $SkillArgs += "--exclude" }
         & (Join-Path $BinDir "doctrack.exe") @SkillArgs
         if ($LASTEXITCODE -ne 0) {
             throw "doctrack install-skill exited with code $LASTEXITCODE"
@@ -137,7 +152,7 @@ try {
     }
 
     if (Test-Path ".doctrack") {
-        & (Join-Path $BinDir "doctrack.exe") migrate --check 2>$null | Out-Null
+        & (Join-Path $BinDir "doctrack.exe") --root (Get-Location).Path migrate --check 2>$null | Out-Null
         if ($LASTEXITCODE -eq 1) {
             Write-Output ""
             Write-Output "Note: Legacy v2/v3 doctrack layout detected in this project. Preview with: doctrack migrate --dry-run"

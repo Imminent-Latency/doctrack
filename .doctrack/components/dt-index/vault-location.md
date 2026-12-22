@@ -3,7 +3,7 @@ feature: "[[features/dt-index]]"
 type: component
 files:
   - crates/dt-index/src/vault_location.rs
-last_updated: "2026-12-14"
+last_updated: "2026-12-21"
 status: active
 tags:
   - doctrack/type/component
@@ -16,7 +16,7 @@ used_by:
   - "[[components/dt-lsp/lsp-server|LSP Server]]"
 aliases:
   - "Vault Location"
-summary: "Finds the vault folder for a project: `DOCTRACK_VAULT`, then the personal vault mapping in doctrack's data folder, then `.doctrack/` in the repo."
+summary: "Finds the vault folder and mode (`shared`, `local`, or `personal`) for a project from `DOCTRACK_VAULT`, `vaults.json`, `.gitignore`, and `.git/info/exclude`."
 ---
 # Vault Location
 
@@ -33,7 +33,7 @@ summary: "Finds the vault folder for a project: `DOCTRACK_VAULT`, then the perso
 | 2 | `Config` | The mapping for this repo in `vaults.json` |
 | 3 | `Repo` | `.doctrack/` in the root |
 
-The mode is `Shared` when the path is the root's `.doctrack/` and `Personal` otherwise.
+The mode is `Personal` when the resolved path differs from `<root>/.doctrack/`. When the resolved path is `<root>/.doctrack/`, `locate` checks `GitIgnore::load(root).is_dir_ignored(".doctrack")`: an ignored `.doctrack/` directory reports `Mode::Local`, and an unignored one reports `Mode::Shared`. `Mode::is_uncommitted` returns true for `Local` and `Personal`.
 
 ## Data folder
 
@@ -49,6 +49,6 @@ Git hooks, the merge driver, `.gitattributes` and the code-walk skip lists name 
 |---|---|
 | `locate`, `VaultLocation`, `Source` | Lookup |
 | `vault_root` | The folder every command reads |
-| `Mode` | Shared or personal |
+| `Mode` | `Shared`, `Local`, or `Personal` (`parse`, `as_str`, `is_uncommitted`) |
 | `data_dir`, `personal_vault_dir` | Where personal vaults live |
 | `register`, `unregister` | The `vaults.json` mapping |

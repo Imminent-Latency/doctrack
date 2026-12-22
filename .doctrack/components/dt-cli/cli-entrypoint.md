@@ -5,7 +5,7 @@ files:
   - crates/dt-cli/build.rs
   - crates/dt-cli/src/lib.rs
   - crates/dt-cli/src/main.rs
-last_updated: "2026-12-14"
+last_updated: "2026-12-21"
 status: active
 tags:
   - doctrack/type/component
@@ -23,7 +23,7 @@ related:
   - "[[components/dt-cli/hooks-and-migrate|Hooks and Migrate]]"
 aliases:
   - "CLI Entrypoint"
-summary: "Parses global options (--json, --root <DIR>, -V/--version, -h/--help) and subcommands (including legacy --coverage, --validate-note, --check-impact, --setup-hooks, and --update flags), then dispatches to dt_cli modules and formats human or JSON output."
+summary: "Parses global CLI options and subcommands (including `--gitignore` and `--exclude` on `init`, `mode`, and `install-skill`), dispatches to `dt_cli` modules, and formats text or JSON output."
 ---
 # CLI Entrypoint
 
@@ -49,6 +49,6 @@ flowchart TD
 ## Key Symbols
 
 - `main` in `crates/dt-cli/src/main.rs`, `default_project_root`, `version_string`, `emit`, `require_single_arg`, `reject_extra_args`, `fail_usage`, `print_help`.
-- `crates/dt-cli/src/lib.rs` re-exports `commands`, `hooks`, `install_skill`, `merge_driver`, `migrate`, `mode`, `mv`, `nav`, `resolve`, `update_check`.
+- `crates/dt-cli/src/lib.rs` re-exports `commands`, `hooks`, `ignore`, `install_skill`, `merge_driver`, `migrate`, `mode`, `mv`, `nav`, `obsidian`, `properties`, `reconcile`, `reconcile_pass`, `resolve`, `update_check`.
 - `crates/dt-cli/build.rs` sets compile-time `GIT_HASH`.
 
