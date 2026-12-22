@@ -1,6 +1,6 @@
 # Version History & Migrations
 
-Current schema version: **`4.1.0`** (CLI and skill: **`4.3.0`**).
+Current schema version: **`4.1.0`** (CLI and skill: **`4.4.0`**).
 
 ## Version History
 
@@ -13,6 +13,7 @@ Current schema version: **`4.1.0`** (CLI and skill: **`4.3.0`**).
 | **4.1** | Obsidian-native notes: relationships as quoted link properties (`feature`, `depends_on`, `used_by`, `implements`, `related`), `aliases`, one-line `summary`, `_views.base` Bases views, callouts, `references/file-registry.md`, link notes in place of copied repo docs, one home for relationships, and validate warnings for dead Mermaid `internal-link` nodes, alias collisions and summaries over 40 words. |
 | **4.2** | `doctrack obsidian` (`_map.canvas`, `_overview.md` folder hubs, shared bookmarks, color snippet and graph groups), escaped table link pipes (`[[a\|b]]`), `generated: true` with `generated_hash` (retiring `doctrack/audience/machine`), and validate warnings for unescaped table links, hand-edited generated notes, long bullets and long lists. |
 | **4.3** | `doctrack reconcile` (plan/batch/done loop, fact preservation, mechanical fixes, and `doctrack.toml`), `doctrack resolve` and merge-driver conflict blocks with pre-commit conflict-marker checks, `local`/`central`/`external` vault modes, `doctrack nav` + LSP navigation and VS Code/Zed extensions, and architecture-first layered `_map.canvas` + per-feature `components/<feature>/_map.canvas` sub-maps. |
+| **4.4** | In-repo gitignored `local` vault mode (`--gitignore` and `--exclude` on `init`, `mode`, `install-skill`, and single-command installers), `.claude/settings.local.json` routing and untouched `AGENTS.md`/`CLAUDE.md` in non-shared modes, cold-start init fixes (Key Symbols column-2 pairing, scoped `refresh` checks, semver `doctrack_version`, `_views.base` written by `init` and `obsidian`, pointer note preservation, schema-4.1 templates), `--` separator handling in installers, and symbol-scoped LSP hover/definition/references with file-top CodeLens. |
 
 ## Automated v2/v3 → v4 Migration (`doctrack migrate`)
 
