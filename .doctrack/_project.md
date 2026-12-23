@@ -4,7 +4,7 @@ type: index
 doctrack_version: "4.1.0"
 monorepo: false
 initialized: "2026-12-01"
-last_updated: "2026-12-21"
+last_updated: "2026-12-23"
 files:
   - AGENTS.md
   - CLAUDE.md
@@ -66,7 +66,7 @@ Current phase: **complete**
 - **Decisions**: [[decisions/unfreeze-standalone-doctrack|Unfreeze Standalone Doctrack]], [[decisions/dropped-mcpvault-and-moved-cli-first|Dropped mcpvault and Moved CLI-First]], [[decisions/adopted-agents-md-and-agent-skills-standard|Adopted AGENTS.md and Agent Skills Standard]], [[decisions/chose-tree-sitter-and-dashmap|Chose Tree-sitter and DashMap]], [[decisions/separated-verified-vs-fuzzy-links|Separated Verified vs Fuzzy Links]], [[decisions/guarded-hooks-and-opt-in-session-installer|Guarded Hooks and Opt-In Session Installer]], [[decisions/delegated-vault-io-to-mcpvault|Delegated Vault I/O to mcpvault (Superseded)]]
 - **Interfaces**: [[interfaces/dt-index-api|dt-index API]], [[interfaces/cli-surface|CLI Surface]], [[interfaces/lsp-protocol-surface|LSP Protocol Surface]]
 - **Guides**: [[guides/development|Development Guide]], [[guides/benchmarking|Benchmarking Guide]]
-- **References**: [[references/readme|README]], [[references/contributing|Contributing Guide]], [[references/analysis-backlog|Repository Analysis & Open Backlog]]
+- **References**: [[references/readme|README]], [[references/contributing|Contributing Guide]], [[references/analysis-backlog|Repository Analysis & Open Backlog]], [[references/local-viewer-and-nested-vaults|Local Viewer and Nested Vaults Design]]
 
 ## File Registry
 

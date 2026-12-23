@@ -139,7 +139,7 @@
     },
     {
       "color": "#64748b",
-      "height": 648,
+      "height": 698,
       "id": "842589b05a9585ca",
       "label": "Cross-cutting & reference",
       "type": "group",
@@ -179,7 +179,7 @@
     },
     {
       "color": "#14b8a6",
-      "height": 150,
+      "height": 200,
       "id": "e7c5e3b612f8c5bd",
       "text": "**[[guides/_overview|Guides]]** (2)\n- [[guides/benchmarking|Benchmarking Guide]]\n- [[guides/development|Development Guide]]",
       "type": "text",
@@ -189,9 +189,9 @@
     },
     {
       "color": "#94a3b8",
-      "height": 150,
+      "height": 200,
       "id": "4d64f2eeb9545f46",
-      "text": "**[[references/_overview|References]]** (3)\n- [[references/analysis-backlog|docs/ANALYSIS.md]]\n- [[references/contributing|CONTRIBUTING.md]]\n- [[references/readme|README.md]]",
+      "text": "**[[references/_overview|References]]** (4)\n- [[references/analysis-backlog|docs/ANALYSIS.md]]\n- [[references/contributing|CONTRIBUTING.md]]\n- [[references/local-viewer-and-nested-vaults|Local Web Viewer and Nested Vaults Design]]\n- [[references/readme|README.md]]",
       "type": "text",
       "width": 360,
       "x": 1015,
