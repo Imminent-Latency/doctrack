@@ -21,7 +21,7 @@ files:
   - eval/doctrack_eval/seeded.py
   - eval/agent/scripted_reconcile_agent.py
   - eval/tests/test_seeded.py
-last_updated: "2026-12-14"
+last_updated: "2026-12-23"
 status: active
 tags:
   - doctrack/type/feature
@@ -54,7 +54,7 @@ flowchart TD
 
 - `eval/doctrack_eval/fixtures.py` fetches the pinned commit into `~/.cache/doctrack-eval/` once, then writes a fresh copy to a temp directory and commits it, so `git ls-files` and `git check-ignore` work in the checks.
 - `eval/doctrack_eval/core.py` defines `Check`, `Result`, the `@check` decorator, `load_checks`, `Note` (with `prose`, `summary` and `sections()`; `prose` skips callout titles and quote markers) and `Context`, which every check reads.
-- `eval/doctrack_eval/cli.py` implements the `run`, `score`, `compare` and `list` commands, the validator counts from `doctrack validate --all --json`, and the text and Markdown tables. `run --mode-round-trip` (`mode_round_trip`) then moves the vault to personal mode and back with `doctrack mode` in a temp data folder, scores it again and exits 1 if any score changed.
+- `eval/doctrack_eval/cli.py` implements the `run`, `score`, `compare` and `list` commands, the validator counts from `doctrack validate --all --json`, and the text and Markdown tables. `run --mode-round-trip` (`mode_round_trip`) then moves the vault through local and personal modes and back to shared with `doctrack mode` in a temp data folder, scores it again and exits 1 if any score changed.
 - `run --reconcile-check` (`reconcile_check`) runs `reconcile plan --full` and `reconcile apply --mechanical` twice each and exits 1 if the plans differ, the second apply changes a vault file, a note is removed, or a score is worse. `reconcile_metrics` records `doctrack reconcile signal` as info-only `reconcile.*` metrics on every run. CI runs it with both options.
 - `nav_metrics` reads `doctrack nav --json` on every run and in the mode round trip. `nav.key_symbols_unique_pct` and `nav.components_with_refs_pct` are scored and may not drop. `nav.resolved`, `nav.ambiguous`, `nav.missing`, `nav.moved` and `nav.stale` are info only. A binary without `nav` adds no metrics.
 - `eval/checks/` holds one file per group: summaries, file references, structure, coverage, code names and writing rules.

@@ -45,7 +45,7 @@ See `.doctrack/_project.md` for the file-to-component registry and symbol map.
 
 ### How linking works
 
-`Index::build` runs four phases. First it walks the project to build a file lookup table. Next it parses every vault note. Then it extracts tree-sitter symbols from parseable source files, reading and writing the mtime-and-size cache in `.doctrack/.cache/`. Finally it links notes to symbols across three `MatchConfidence` tiers:
+`Index::build` runs four phases. First it walks the project to build a file lookup table. Next it parses every vault note. Then it extracts tree-sitter symbols from parseable source files. It reads and writes the mtime-and-size cache in `.doctrack/.cache/`. Finally it links notes to symbols across three `MatchConfidence` tiers:
 
 | Tier | Confidence | Source |
 |------|-----------|--------|
@@ -119,7 +119,7 @@ Keep `skills/doctrack/SKILL.md` under 500 lines with `description` up to 1,024 c
 
 Two Python tools score vault output:
 
-- **Pinned regression suite in `eval/run.py`.** CI runs `doctrack` on a pinned `cue2code` commit, verifies personal-to-shared mode round-tripping and mechanical reconciliation idempotence, runs a scripted seeded-fault check, and fails if any metric regresses against `eval/baselines/cue2code.json`:
+- **Pinned regression suite in `eval/run.py`.** CI runs `doctrack` on a pinned `cue2code` commit, runs a `shared`, `local`, `personal`, and `shared` mode round-trip, checks mechanical reconciliation idempotence, and runs a scripted seeded-fault check. It fails when any metric regresses against `eval/baselines/cue2code.json`:
   ```bash
   python3 -m unittest discover -s eval/tests -v
   python3 eval/run.py run --doctrack target/release/doctrack --baseline eval/baselines/cue2code.json --mode-round-trip --reconcile-check
@@ -146,7 +146,7 @@ Two Python tools score vault output:
 
 ## Publishing a release
 
-Pushing a `v*` tag triggers `.github/workflows/release.yml`, which builds archives for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, and `x86_64-pc-windows-msvc`, generates `checksums.txt`, attaches `install.sh` and `install.ps1`, and creates a GitHub Release:
+Pushing a `v*` tag triggers `.github/workflows/release.yml`. The workflow builds archives for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, and `x86_64-pc-windows-msvc`, writes `checksums.txt`, attaches `install.sh` and `install.ps1`, and creates a GitHub Release:
 
 1. Set the new `X.Y.Z` version in `Cargo.toml` under `[workspace.package].version`, `package.json`, and `skills/doctrack/SKILL.md` under `metadata.version`, and add release notes to `skills/doctrack/references/migrations.md`.
 2. Run the CI and vault check commands and commit the version bump.
