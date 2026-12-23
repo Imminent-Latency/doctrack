@@ -214,7 +214,7 @@
       "text": "**Concepts** (3)\n- [[concepts/incremental-reindexing|Incremental Reindexing]]\n- [[concepts/tiered-confidence-matching|Tiered Confidence Matching]]\n- [[concepts/two-half-architecture|Two-Half Architecture]]",
       "type": "text",
       "width": 360,
-      "x": 330,
+      "x": 120,
       "y": 2018
     },
     {
@@ -224,7 +224,7 @@
       "text": "**Decisions** (4)\n- [[decisions/guarded-hooks-and-opt-in-session-installer|Guarded Hooks and Opt-In Session Installer]]\n- [[decisions/adopted-agents-md-and-agent-skills-standard|Adopted AGENTS.md and Agent Skills Standard]]\n- [[decisions/dropped-mcpvault-and-moved-cli-first|Dropped mcpvault and Moved CLI-First]]\n- [[decisions/delegated-vault-io-to-mcpvault|Delegated Vault I/O to mcpvault]] *(superseded)*",
       "type": "text",
       "width": 360,
-      "x": 750,
+      "x": 540,
       "y": 2018
     },
     {
@@ -234,7 +234,17 @@
       "text": "**Interfaces** (2)\n- [[interfaces/cli-surface|Interface: CLI Surface]]\n- [[interfaces/dt-index-api|Interface: dt-index API]]",
       "type": "text",
       "width": 360,
-      "x": 1170,
+      "x": 960,
+      "y": 2018
+    },
+    {
+      "color": "#94a3b8",
+      "height": 244,
+      "id": "4d64f2eeb9545f46",
+      "text": "**References** (1)\n- [[references/local-viewer-and-nested-vaults|Local Web Viewer and Nested Vaults Design]]",
+      "type": "text",
+      "width": 360,
+      "x": 1380,
       "y": 2018
     }
   ]

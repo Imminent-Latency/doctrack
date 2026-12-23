@@ -132,7 +132,7 @@
     },
     {
       "color": "#64748b",
-      "height": 298,
+      "height": 464,
       "id": "b94c8328da95c8c2",
       "label": "Related notes",
       "type": "group",
@@ -147,7 +147,7 @@
       "text": "**Concepts** (3)\n- [[concepts/incremental-reindexing|Incremental Reindexing]]\n- [[concepts/knowledge-graph-schema|Knowledge Graph Schema]]\n- [[concepts/tiered-confidence-matching|Tiered Confidence Matching]]",
       "type": "text",
       "width": 360,
-      "x": 120,
+      "x": 330,
       "y": 1552
     },
     {
@@ -157,7 +157,7 @@
       "text": "**Decisions** (4)\n- [[decisions/dropped-mcpvault-and-moved-cli-first|Dropped mcpvault and Moved CLI-First]]\n- [[decisions/unfreeze-standalone-doctrack|Unfreeze Standalone Doctrack]]\n- [[decisions/separated-verified-vs-fuzzy-links|Separated Verified vs Fuzzy Links]]\n- [[decisions/chose-tree-sitter-and-dashmap|Chose Tree-sitter and DashMap]]",
       "type": "text",
       "width": 360,
-      "x": 540,
+      "x": 750,
       "y": 1552
     },
     {
@@ -167,18 +167,28 @@
       "text": "**Interfaces** (2)\n- [[interfaces/cli-surface|Interface: CLI Surface]]\n- [[interfaces/dt-index-api|Interface: dt-index API]]",
       "type": "text",
       "width": 360,
-      "x": 960,
+      "x": 1170,
       "y": 1552
     },
     {
       "color": "#14b8a6",
-      "height": 178,
+      "height": 116,
       "id": "e7c5e3b612f8c5bd",
       "text": "**Guides** (1)\n- [[guides/development|Development Guide]]",
       "type": "text",
       "width": 360,
-      "x": 1380,
-      "y": 1552
+      "x": 540,
+      "y": 1780
+    },
+    {
+      "color": "#94a3b8",
+      "height": 116,
+      "id": "4d64f2eeb9545f46",
+      "text": "**References** (1)\n- [[references/local-viewer-and-nested-vaults|Local Web Viewer and Nested Vaults Design]]",
+      "type": "text",
+      "width": 360,
+      "x": 960,
+      "y": 1780
     }
   ]
 }
