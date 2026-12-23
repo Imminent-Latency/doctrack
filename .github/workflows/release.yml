@@ -11,37 +11,36 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.target }}
+    name: Build ${{ matrix.label }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - target: aarch64-apple-darwin
+          - label: macos (arm64 + x86_64)
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+            native_target: aarch64-apple-darwin
             os: macos-15
             ext: tar.gz
             bin_ext: ""
-            native: true
-          - target: x86_64-apple-darwin
-            os: macos-15
-            ext: tar.gz
-            bin_ext: ""
-            native: false
-          - target: x86_64-unknown-linux-gnu
+          - label: x86_64-unknown-linux-gnu
+            targets: x86_64-unknown-linux-gnu
+            native_target: x86_64-unknown-linux-gnu
             os: ubuntu-22.04
             ext: tar.gz
             bin_ext: ""
-            native: true
-          - target: aarch64-unknown-linux-gnu
+          - label: aarch64-unknown-linux-gnu
+            targets: aarch64-unknown-linux-gnu
+            native_target: aarch64-unknown-linux-gnu
             os: ubuntu-24.04-arm
             ext: tar.gz
             bin_ext: ""
-            native: true
-          - target: x86_64-pc-windows-msvc
+          - label: x86_64-pc-windows-msvc
+            targets: x86_64-pc-windows-msvc
+            native_target: x86_64-pc-windows-msvc
             os: windows-latest
             ext: zip
             bin_ext: ".exe"
-            native: true
 
     steps:
       - uses: actions/checkout@v4
@@ -72,11 +71,13 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
-          rustup target add "${{ matrix.target }}"
+          for target in ${{ matrix.targets }}; do
+            rustup target add "$target"
+          done
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: release-${{ matrix.target }}
+          key: release-${{ matrix.os }}-${{ matrix.native_target }}
 
       - name: Build release binaries
         shell: bash
@@ -84,43 +85,50 @@ jobs:
           CARGO_TERM_COLOR: always
           RUSTFLAGS: -D warnings
           MACOSX_DEPLOYMENT_TARGET: "11.0"
-        run: cargo build --workspace --release --bins --target "${{ matrix.target }}"
+        run: |
+          for target in ${{ matrix.targets }}; do
+            cargo build --workspace --release --bins --target "$target"
+          done
 
       - name: Verify built binaries
         shell: bash
         run: |
-          cli="target/${{ matrix.target }}/release/doctrack${{ matrix.bin_ext }}"
-          lsp="target/${{ matrix.target }}/release/doctrack-lsp${{ matrix.bin_ext }}"
-          if [[ "${{ matrix.native }}" == "true" ]]; then
-            "$cli" --version
-            "$lsp" --version
-          else
-            file "$cli"
-            file "$lsp"
-          fi
+          for target in ${{ matrix.targets }}; do
+            cli="target/${target}/release/doctrack${{ matrix.bin_ext }}"
+            lsp="target/${target}/release/doctrack-lsp${{ matrix.bin_ext }}"
+            if [[ "$target" == "${{ matrix.native_target }}" ]]; then
+              "$cli" --version
+              "$lsp" --version
+            else
+              file "$cli"
+              file "$lsp"
+            fi
+          done
 
       - name: Package Unix archive
         if: matrix.ext == 'tar.gz'
         shell: bash
         run: |
           tag="${{ steps.tag.outputs.tag }}"
-          pkg="doctrack-${tag}-${{ matrix.target }}"
-          mkdir -p "$pkg"
-          cp "target/${{ matrix.target }}/release/doctrack" "$pkg/"
-          cp "target/${{ matrix.target }}/release/doctrack-lsp" "$pkg/"
-          cp README.md LICENSE "$pkg/"
-          tar -czf "${pkg}.tar.gz" "$pkg"
-          rm -rf "$pkg"
+          for target in ${{ matrix.targets }}; do
+            pkg="doctrack-${tag}-${target}"
+            mkdir -p "$pkg"
+            cp "target/${target}/release/doctrack" "$pkg/"
+            cp "target/${target}/release/doctrack-lsp" "$pkg/"
+            cp README.md LICENSE "$pkg/"
+            tar -czf "${pkg}.tar.gz" "$pkg"
+            rm -rf "$pkg"
+          done
 
       - name: Package Windows archive
         if: matrix.ext == 'zip'
         shell: pwsh
         run: |
           $tag = "${{ steps.tag.outputs.tag }}"
-          $pkg = "doctrack-$tag-${{ matrix.target }}"
+          $pkg = "doctrack-$tag-${{ matrix.native_target }}"
           New-Item -ItemType Directory -Path $pkg -Force | Out-Null
-          Copy-Item "target\${{ matrix.target }}\release\doctrack.exe" "$pkg\"
-          Copy-Item "target\${{ matrix.target }}\release\doctrack-lsp.exe" "$pkg\"
+          Copy-Item "target\${{ matrix.native_target }}\release\doctrack.exe" "$pkg\"
+          Copy-Item "target\${{ matrix.native_target }}\release\doctrack-lsp.exe" "$pkg\"
           Copy-Item "README.md", "LICENSE" "$pkg\"
           Compress-Archive -Path $pkg -DestinationPath "$pkg.zip" -Force
           Remove-Item -Recurse -Force $pkg
@@ -128,8 +136,8 @@ jobs:
       - name: Upload release archive
         uses: actions/upload-artifact@v4
         with:
-          name: archive-${{ matrix.target }}
-          path: doctrack-${{ steps.tag.outputs.tag }}-${{ matrix.target }}.${{ matrix.ext }}
+          name: archive-${{ matrix.native_target }}
+          path: doctrack-${{ steps.tag.outputs.tag }}-*.${{ matrix.ext }}
 
   release:
     name: Publish GitHub Release

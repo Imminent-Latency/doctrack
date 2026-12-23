@@ -1,6 +1,6 @@
 ---
 type: guide
-last_updated: "2026-12-14"
+last_updated: "2026-12-23"
 status: active
 tags:
   - doctrack/type/guide
@@ -57,7 +57,7 @@ Set `RUST_LOG=dt_index=debug` (or put it in `.envrc.local`) to inspect skipped f
 
 ## 4. Publishing a release
 
-Tagging `vX.Y.Z` (matching `Cargo.toml` and `package.json`) triggers `.github/workflows/release.yml`, which builds 5 target archives, generates `checksums.txt`, attaches `install.sh` and `install.ps1`, and publishes a GitHub Release consumed by `scripts/install.mjs`, `doctrack update`, and `cargo binstall`.
+Tagging `vX.Y.Z` (matching `Cargo.toml` and `package.json`) triggers `.github/workflows/release.yml`, which builds 5 target archives in 4 jobs (one macOS job builds both Apple targets), generates `checksums.txt`, attaches `install.sh` and `install.ps1`, and publishes a GitHub Release consumed by `scripts/install.mjs`, `doctrack update`, and `cargo binstall`.
 
 ## 5. Adding a tree-sitter language
 
